@@ -9,7 +9,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `apps/api` — Node, Express, Prisma, PostgreSQL. Holds all business logic, connectors, AI integration, publishing, verification. (PLANNED)
 - `apps/web` — Next.js App Router UI only. Talks only to the Express API through a typed API client. (PLANNED)
 - `packages/shared` — zod schemas, types shared between api and web. (PLANNED)
-- `apps/api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, and `03-test-write.ts`. (BUILT)
+- `apps/api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, and `04-test-seo-write.ts`. (BUILT)
 
 ## Components
 
@@ -36,10 +36,10 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Integrations
 
-- WooCommerce REST API — `GET` Verified (200, product 186782); `PUT` write/update Verified (short_description modify + restore, all field diff checks PASS). See FINDINGS.md.
+- WooCommerce REST API — `GET` Verified (200, product 186782); `PUT` write/update Verified (short_description and Rank Math meta keys modify + restore, all field diff checks PASS). See FINDINGS.md.
 - WordPress REST API — core index `/wp-json/` public (200, no auth). `wp/v2/users/me` returns 401 `incorrect_password` with current WP app password. PLANNED.
 - Shopify Admin API (PLANNED — see FINDINGS.md).
-- Rank Math / Yoast / native SeoAdapter — Rank Math SEO data confirmed in WooCommerce product `meta_data` (6 keys). Write path untested (short_description only, not rank_math keys). See FINDINGS.md.
+- Rank Math / Yoast / native SeoAdapter — Rank Math SEO data confirmed in WooCommerce product `meta_data` (6 keys). Write path Verified via WooCommerce product `meta_data` PUT (rank_math_title, rank_math_description, rank_math_focus_keyword all writable, public page reflects changes, no side effects). See FINDINGS.md.
 - LLM provider (PLANNED)
 - BullMQ + Redis for queue and bulk (PLANNED, later)
 
