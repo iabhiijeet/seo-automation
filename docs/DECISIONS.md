@@ -29,3 +29,7 @@
 | 25 | 2026-12-18 | SeoAdapter as mapping, not HTTP client | SeoAdapter as second HTTP client | buildSeoWrite returns a patch fragment for the connector to apply; avoids duplicate HTTP logic and credentials handling |
 | 26 | 2026-12-18 | ConnectorError messages never contain credentials or raw upstream bodies | Include raw error bodies in messages | Prevents secret leakage through error messages and logs |
 | 27 | 2026-12-18 | Credentials passed into Connector constructor from outside | Connector reads credentials from DB/master key itself | Connector never touches database or master key; credentials are decrypted at the service layer and passed in |
+| 28 | 2026-12-18 | credentialStatus exposes boolean fields only (which fields set) | Return credential values, lengths, or partial masks | Never leak credential material; frontend only needs to know what's configured |
+| 29 | 2026-12-18 | Site deletion refused (409) when items exist | Cascade delete site and items | Items reference external records; pausing via status is the normal way to stop a site |
+| 30 | 2026-12-18 | Response serializer allow-list excludes encryptedCredentials | Return encryptedCredentials in responses | Ensures encrypted credential material never leaves the API |
+| 31 | 2026-12-18 | Rate limit on /api/sites/:id/test: 6/min per site | Stricter or more lenient limits | Connection tests hit live sites; 6/min balances testing with not overwhelming targets |

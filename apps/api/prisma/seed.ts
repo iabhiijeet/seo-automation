@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { hashPassword } from "../src/lib/auth";
+import { encryptJson } from "../src/lib/crypto";
 
 const prisma = new PrismaClient();
 
@@ -53,6 +54,72 @@ async function main() {
       },
     });
     console.log(`Created admin user: ${admin.id} (${adminEmail})`);
+  }
+
+  // Idempotent: seed WooCommerce site from env vars if all required are set
+  const wcUrl = process.env.WOOCOMMERCE_URL;
+  const wcConsumerKey = process.env.WOOCOMMERCE_CONSUMER_KEY;
+  const wcConsumerSecret = process.env.WOOCOMMERCE_CONSUMER_SECRET;
+  const wpUsername = process.env.WP_USERNAME;
+  const wpAppPassword = process.env.WP_APP_PASSWORD;
+
+  if (wcUrl && wcConsumerKey && wcConsumerSecret) {
+    try {
+      const url = new URL(wcUrl);
+      const hostname = url.hostname;
+      const siteName = hostname;
+
+      const credentials: Record<string, string> = {
+        consumerKey: wcConsumerKey,
+        consumerSecret: wcConsumerSecret,
+      };
+
+      if (wpUsername && wpAppPassword) {
+        credentials.wpUsername = wpUsername;
+        credentials.wpAppPassword = wpAppPassword;
+      }
+
+      const encrypted = encryptJson(credentials);
+
+      const existingSite = await prisma.site.findFirst({
+        where: {
+          workspaceId: workspace.id,
+          baseUrl: url.origin,
+        },
+      });
+
+      if (existingSite) {
+        await prisma.site.update({
+          where: { id: existingSite.id },
+          data: {
+            name: siteName,
+            platform: "WOOCOMMERCE",
+            seoPlugin: "RANKMATH",
+            encryptedCredentials: encrypted,
+          },
+        });
+        console.log(`Upserted WooCommerce site: ${existingSite.id} (${siteName})`);
+      } else {
+        const site = await prisma.site.create({
+          data: {
+            workspaceId: workspace.id,
+            name: siteName,
+            baseUrl: url.origin,
+            platform: "WOOCOMMERCE",
+            seoPlugin: "RANKMATH",
+            rateLimitPerMin: 30,
+            concurrency: 2,
+            status: "ACTIVE",
+            encryptedCredentials: encrypted,
+          },
+        });
+        console.log(`Created WooCommerce site: ${site.id} (${siteName})`);
+      }
+    } catch (err) {
+      console.error("Failed to seed WooCommerce site:", err instanceof Error ? err.message : String(err));
+    }
+  } else {
+    console.log("WooCommerce env vars not fully set, skipping WooCommerce site seed");
   }
 }
 

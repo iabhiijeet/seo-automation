@@ -26,9 +26,11 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/middleware/auth.ts` — loadUser, requireAuth, requireRole, csrfProtection middleware. (BUILT — Prompt #8)
 - `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
 - `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting, AuditLog writing. (BUILT — Prompt #8)
+- `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
+- `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
 - `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. (BUILT — Prompt #9)
-- `packages/shared/` — Shared types and zod schemas: NormalizedItem, WritableField, ItemPatch, Capabilities, ItemRef, SeoAdapter, DryRunResult. (BUILT — Prompt #9)
-- `prisma/schema.prisma` — Full data model (see DATA_MODEL.md).
+- `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
+- `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl). (see DATA_MODEL.md)
 
 ## Components (planned)
 
@@ -64,8 +66,11 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Security
 
-- Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. (BUILT — Prompt #8)
+- Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. Response serializer allow-list ensures encryptedCredentials is never in API responses. Prisma queries exclude encryptedCredentials by default. (BUILT — Prompt #8 and #11)
+- Credential status exposes boolean fields only (which fields are set), never values, lengths, or partial masks. (BUILT — Prompt #11)
 - Connector write allow-list enforced in code via BaseConnector.assertWritable() called before doUpdateItem. (BUILT — Prompt #9)
+- Site deletion refused (409) when items exist; status-based pausing is the normal way to stop a site. (BUILT — Prompt #11)
+- Rate limiting on /api/sites/:id/test: 6 attempts per minute per site (in memory). (BUILT — Prompt #11)
 - No hardcoded site or platform details outside connectors. (PLANNED)
 - Server-side pagination everywhere. (PLANNED)
 - CORS disabled by default; web app uses same-origin proxy. (BUILT)

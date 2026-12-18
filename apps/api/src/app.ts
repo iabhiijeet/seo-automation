@@ -9,6 +9,14 @@ import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { loadUser, requireAuth, csrfProtection } from "./middleware/auth";
 import { healthHandler } from "./routes/health";
 import { loginHandler, logoutHandler, meHandler } from "./routes/auth";
+import {
+  createSiteHandler,
+  listSitesHandler,
+  getSiteHandler,
+  updateSiteHandler,
+  deleteSiteHandler,
+  testSiteConnectionHandler,
+} from "./routes/sites";
 
 export function createApp(): Application {
   const app = express() as unknown as Application & { use: (arg: any) => void };
@@ -45,6 +53,14 @@ export function createApp(): Application {
 
   app.post("/api/auth/logout", logoutHandler);
   app.get("/api/auth/me", meHandler);
+
+  // Sites routes
+  app.post("/api/sites", createSiteHandler);
+  app.get("/api/sites", listSitesHandler);
+  app.get("/api/sites/:id", getSiteHandler);
+  app.patch("/api/sites/:id", updateSiteHandler);
+  app.delete("/api/sites/:id", deleteSiteHandler);
+  app.post("/api/sites/:id/test", testSiteConnectionHandler);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

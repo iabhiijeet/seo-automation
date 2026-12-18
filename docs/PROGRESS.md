@@ -13,7 +13,7 @@
 | 8 | Backend foundation | IN PROGRESS | 2026-12-18 | | Crypto, auth, JWT, RBAC, CSRF, rate limiting |
 | 9 | Connectors and import | DONE | 2026-12-18 | | Connector interfaces, BaseConnector, registry, FakeConnector, tests |
 | 10 | Connectors and import | TODO | | | |
-| 11 | Connectors and import | TODO | | | |
+| 11 | Sites API | DONE | 2026-12-18 | | Site CRUD, encrypted credentials, credentialStatus, test connection, AuditLog, seed, site:test CLI |
 | 12 | Connectors and import | TODO | | | |
 | 13 | AI | TODO | | | |
 | 14 | AI | TODO | | | |

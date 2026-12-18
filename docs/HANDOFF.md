@@ -13,6 +13,8 @@ Backend foundation with crypto, auth, and connector interfaces built (Prompts #8
 - `src/middleware/auth.ts` — loadUser, requireAuth, requireRole, csrfProtection
 - `src/routes/health.ts` — GET /health with status, uptime, DB connectivity check
 - `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting (5/15min), AuditLog writing
+- `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
+- `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
 - `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads ("v1:<keyId>:<iv>:<tag>:<ciphertext>"), encryptJson/decryptJson helpers
 - `src/lib/auth.ts` — bcrypt password hashing (cost 12), JWT HS256 sign/verify (userId, workspaceId, role only)
 - `src/lib/db.ts` — Prisma client singleton
@@ -21,19 +23,20 @@ Backend foundation with crypto, auth, and connector interfaces built (Prompts #8
   - `types.ts` — Connector interface, SiteConfig, ConnectorCredentials
   - `base.ts` — BaseConnector abstract class: request helper (timeout, retries with exp backoff + jitter, Retry-After, token-bucket rate limiter, concurrency limiter, request logging with redaction, max response size), error mapping (401->AuthError, 403->PermissionError, 404->NotFoundError, 429->RateLimitError, 5xx/network->TransientError, other 4xx->ValidationError), assertWritable allow-list enforcement, doUpdateItem pattern, dry-run flag
   - `registry.ts` — ConnectorRegistry with registration map, unknown platform rejection
-- `packages/shared/` — Shared types and zod schemas: NormalizedItem, WritableField, ItemPatch, Capabilities, ItemRef, SeoAdapter, DryRunResult
-- `prisma/schema.prisma` — Full data model (10 models, 5 enums)
+- `packages/shared/` — Shared types and zod schemas including credential schemas per platform (WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC). (BUILT — Prompt #11)
+- `prisma/schema.prisma` — Full data model with `@@unique([workspaceId, baseUrl])` on Site. (see DATA_MODEL.md)
 - `prisma/migrations/20261218165412_init/` — Initial migration (applied)
-- `prisma/seed.ts` — Idempotent seed (creates workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD)
+- `prisma/seed.ts` — Idempotent seed (creates workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD; seeds WooCommerce site from env vars)
 - `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
-- `vitest.config.ts` + tests — 50 tests pass (excluding health test which needs a live DB)
-- npm scripts: dev, build, start, typecheck, lint, test, db:migrate, db:generate, db:seed, db:studio
+- `apps/api/src/site-test.ts` — CLI script: `npm run site:test -- --from-env` or `npm run site:test -- <siteId>`
+- `vitest.config.ts` + tests — 78 tests pass (excluding health test which needs a live DB)
+- npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio
 
 Feasibility scripts remain untouched and independent in `apps/api/scripts/`.
 
 ## Last completed prompt
 
-Prompt #9: connector interfaces
+Prompt #11: Sites API
 
 ## Next prompt to run
 
@@ -92,7 +95,18 @@ curl -X POST http://localhost:4000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com","password":"LongEnoughPass1!"}' \
   -c cookies.txt
+
+# Test site connection (CLI):
+npm run site:test -- --from-env
+npm run site:test -- <siteId>
+
+# Create a site via API:
+curl -X POST http://localhost:4000/api/sites \
+  -H "X-Requested-With: ssa" \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"name":"My Store","baseUrl":"https://example.com","platform":"WOOCOMMERCE","seoPlugin":"RANKMATH","credentials":{"consumerKey":"ck_xxx","consumerSecret":"cs_xxx","wpUsername":"admin","wpAppPassword":"xxxxx xxxxx xxxxx xxxxx xxxxx xxxxx"}}'
 ```
 
 Typecheck: `npx tsc --noEmit -p apps/api/tsconfig.json` (passes)
-Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (50 tests pass)
+Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (78 tests pass)

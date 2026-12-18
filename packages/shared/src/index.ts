@@ -8,3 +8,17 @@ export type { ImageRef } from "./types";
 export type { SeoAdapter } from "./types";
 export type { DryRunResult } from "./types";
 export { itemPatchSchema, validateItemPatch, type ItemPatchInput } from "./schemas";
+export type {
+  WooCommerceCredentials,
+  WordPressCredentials,
+  ShopifyCredentials,
+  GenericCredentials,
+  SiteCredentialsInput,
+} from "./credentials";
+export {
+  woocommerceCredentialsSchema,
+  wordpressCredentialsSchema,
+  shopifyCredentialsSchema,
+  genericCredentialsSchema,
+  getCredentialsSchema,
+} from "./credentials";

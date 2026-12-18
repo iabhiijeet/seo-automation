@@ -106,6 +106,7 @@ model Site {
   auditLogs      AuditLog[]
 
   @@map("sites")
+  @@unique([workspaceId, baseUrl])
 }
 
 model Item {

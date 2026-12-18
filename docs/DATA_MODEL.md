@@ -53,6 +53,7 @@ Belongs to a Workspace. Represents a connected external website.
 | updatedAt | DateTime @updatedAt | |
 
 Relations: workspace (Workspace), items (Item[]), promptTemplates (PromptTemplate[]), auditLogs (AuditLog[])
+Constraints: @@unique([workspaceId, baseUrl]) — one site per base URL per workspace
 OnDelete: workspace → Cascade
 
 ### Item
@@ -224,3 +225,4 @@ DRAFT, VALID, INVALID, APPROVED, REJECTED, PUBLISHED
 - **onDelete: SetNull** for User → GeneratedContent/PublishingLog — preserves history when user is removed.
 - **cuid IDs** — URL-safe, sortable, collision-resistant identifiers.
 - **Json fields** for flexible content (fields, limits, rules, normalized, raw, details, issues, requestSummary).
+- **@@unique([workspaceId, baseUrl])** on Site — prevents duplicate sites per workspace; returns 409 on conflict.

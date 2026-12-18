@@ -120,13 +120,184 @@ State-changing requests (POST/PUT/PATCH/DELETE) under `/api` require either:
 
 The Next.js API client must send `X-Requested-With: ssa` on all state-changing requests.
 
+## Sites Endpoints
+
+All sites endpoints are under `/api/sites`. All require a valid session cookie and are scoped to the user's workspace. A site from another workspace returns 404. Credential values are never returned in responses; `credentialStatus` exposes boolean fields only.
+
+### POST /api/sites
+
+Create a site (with optional credentials).
+
+**Request:**
+```json
+{
+  "name": "My Store",
+  "baseUrl": "https://example.com",
+  "platform": "WOOCOMMERCE",
+  "seoPlugin": "RANKMATH",
+  "rateLimitPerMin": 30,
+  "concurrency": 2,
+  "brandVoice": "Professional and friendly",
+  "status": "ACTIVE",
+  "credentials": {
+    "consumerKey": "ck_xxx",
+    "consumerSecret": "cs_xxx",
+    "wpUsername": "admin",
+    "wpAppPassword": "xxxxx xxxxx xxxxx xxxxx xxxxx xxxxx"
+  }
+}
+```
+
+**Required headers:** `X-Requested-With: ssa` AND `Content-Type: application/json` (CSRF protection)
+
+**Response (201):**
+```json
+{
+  "id": "cmx...",
+  "workspaceId": "cmx...",
+  "name": "My Store",
+  "baseUrl": "https://example.com",
+  "platform": "WOOCOMMERCE",
+  "seoPlugin": "RANKMATH",
+  "rateLimitPerMin": 30,
+  "concurrency": 2,
+  "brandVoice": "Professional and friendly",
+  "status": "ACTIVE",
+  "credentialStatus": {
+    "consumerKey": true,
+    "consumerSecret": true,
+    "wpUsername": true,
+    "wpAppPassword": true
+  },
+  "itemCount": 0,
+  "itemCountByStatus": {},
+  "createdAt": "2026-12-18T22:00:00.000Z",
+  "updatedAt": "2026-12-18T22:00:00.000Z"
+}
+```
+
+**Response (400):** Validation error (invalid URL, bad ranges, missing required credential fields, wpUsername without wpAppPassword)
+**Response (409):** A site with this baseUrl already exists in your workspace
+**Response (401):** Unauthorized
+
+### GET /api/sites
+
+List all sites in the user's workspace, with credential status and item counts (single grouped query, not N+1).
+
+**Response (200):**
+```json
+{
+  "sites": [
+    {
+      "id": "cmx...",
+      "name": "My Store",
+      "baseUrl": "https://example.com",
+      "platform": "WOOCOMMERCE",
+      "seoPlugin": "RANKMATH",
+      "rateLimitPerMin": 30,
+      "concurrency": 2,
+      "brandVoice": "Professional and friendly",
+      "status": "ACTIVE",
+      "credentialStatus": {
+        "consumerKey": true,
+        "consumerSecret": true,
+        "wpUsername": false,
+        "wpAppPassword": false
+      },
+      "itemCount": 0,
+      "itemCountByStatus": {},
+      "createdAt": "2026-12-18T22:00:00.000Z",
+      "updatedAt": "2026-12-18T22:00:00.000Z"
+    }
+  ]
+}
+```
+
+**Response (401):** Unauthorized
+
+### GET /api/sites/:id
+
+Get a single site by ID with credential status.
+
+**Response (200):** Same site object as in list response
+**Response (404):** Site not found or not in your workspace
+
+### PATCH /api/sites/:id
+
+Update site settings and/or credentials. Only provided fields are updated.
+
+**Request (partial):**
+```json
+{
+  "name": "Updated Store",
+  "concurrency": 5,
+  "credentials": {
+    "wpUsername": "admin",
+    "wpAppPassword": "xxxxx xxxxx xxxxx xxxxx xxxxx xxxxx"
+  }
+}
+```
+
+**Response (200):** Updated site object
+**Response (400):** Validation error
+**Response (404):** Site not found
+**Response (401):** Unauthorized
+
+Credential partial updates: merge with existing decrypted values, re-validate, re-encrypt. Sending a field as `null` removes it. `wpUsername` and `wpAppPassword` must be both set or both absent.
+
+### DELETE /api/sites/:id
+
+Delete a site. Refused (409) if the site has items — pause via status instead.
+
+**Response (200):** `{ "ok": true }`
+**Response (409):** `{ "error": "Cannot delete site with existing items. Pause the site instead." }`
+**Response (404):** Site not found
+**Response (401):** Unauthorized
+
+### POST /api/sites/:id/test
+
+Test the connection to a site by building its connector and calling `testConnection()`. Updates Site.status (ACTIVE when read works, ERROR when auth fails). Rate limited: 6 attempts per minute per site.
+
+**Response (200):**
+```json
+{
+  "siteId": "cmx...",
+  "platform": "WOOCOMMERCE",
+  "baseUrl": "https://example.com",
+  "status": "ACTIVE",
+  "ok": true,
+  "capabilities": {
+    "read": true,
+    "write": true,
+    "seo": true,
+    "imageAlt": true
+  },
+  "writableFields": [
+    "descriptionHtml",
+    "shortDescription",
+    "seoTitle",
+    "seoDescription",
+    "imageAlt"
+  ]
+}
+```
+
+**Response (400):** No credentials configured, or connector not implemented for platform
+**Response (404):** Site not found
+**Response (429):** Rate limit exceeded
+**Response (401):** Unauthorized
+
+No credentials, ciphertext, or master key ever appear in responses, logs, or error messages.
+
 ## Status Codes
 
 - 200 — Success
+- 201 — Created
 - 401 — Unauthorized (missing or invalid session)
 - 403 — Forbidden (CSRF missing, insufficient role)
 - 404 — Not found
 - 400 — Bad request (validation errors)
+- 409 — Conflict (duplicate baseUrl, site has items)
 - 429 — Too many requests (rate limit exceeded)
 - 500 — Internal server error (operational errors include message; non-operational return generic message in production)
 - 503 — Service degraded (e.g. database unavailable)

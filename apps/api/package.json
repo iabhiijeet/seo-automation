@@ -14,7 +14,8 @@
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "site:test": "tsx scripts/site-test.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",
