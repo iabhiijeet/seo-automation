@@ -257,7 +257,7 @@ describe("Import and Snapshots", () => {
       });
 
       const items = new Map<string, NormalizedItem>();
-      for (let i = 1; i <= 25; i++) {
+      for (let i = 1; i <= 250; i++) {
         items.set(`ext-${i}`, makeItem(`ext-${i}`, `Product ${i}`));
       }
 
@@ -268,16 +268,16 @@ describe("Import and Snapshots", () => {
       );
       const service = new ImportService(site.id, site, connector, {});
 
-      const result = await service.importFromListing({ limit: 10 });
+      const result = await service.importFromListing({ limit: 150 });
 
-      expect(result.imported).toBe(10);
-      expect(result.cursor).toBe("10");
+      expect(result.imported).toBe(150);
+      expect(result.cursor).toBe("100"); // stopped mid-page 2, cursor stays at page 2 (item-count "100")
       expect(result.status).toBe("COMPLETED");
 
       // Check ImportRun was created with cursor
       const run = await prisma.importRun.findUnique({ where: { id: result.importRunId } });
       expect(run).toBeDefined();
-      expect(run!.cursor).toBe("10");
+      expect(run!.cursor).toBe("100");
       expect(run!.status).toBe("COMPLETED");
     });
 
@@ -311,20 +311,26 @@ describe("Import and Snapshots", () => {
       );
       const service = new ImportService(site.id, site, connector, {});
 
-      // First run with limit 5
+      // First run with limit 5 (stops mid-page on page 1)
       const result1 = await service.importFromListing({ limit: 5 });
       expect(result1.imported).toBe(5);
-      expect(result1.cursor).toBe("5");
+      expect(result1.cursor).toBeNull(); // page 1 not advanced
 
-      // Resume - should continue from cursor 5
-      const result2 = await service.importFromListing({ resume: true, limit: 10 });
-      expect(result2.imported).toBe(5); // items 6-10
-      expect(result2.cursor).toBe("10");
+      // Leave the run in RUNNING state to simulate an interrupted import
+      await prisma.importRun.update({
+        where: { id: result1.importRunId },
+        data: { status: "RUNNING" },
+      });
 
-      // Only one ImportRun should exist (resume uses existing unfinished... but first was COMPLETED)
-      // Actually after first run completed, resume won't find unfinished, so creates new run
-      const runs = await prisma.importRun.findMany({ where: { siteId: site.id } });
-      expect(runs.length).toBe(2);
+      // Resume continues from cursor null (page 1), upsert skips items 1-5
+      const result2 = await service.importFromListing({ resume: true });
+      expect(result2.status).toBe("COMPLETED");
+      expect(result2.imported).toBe(10); // items 6-15 newly created
+      expect(result2.updated).toBe(5); // items 1-5 already existed
+
+      // Verify exactly 15 items exist (no skips, no repeats)
+      const count = await prisma.item.count({ where: { siteId: site.id } });
+      expect(count).toBe(15);
     });
 
     it("marks CANCELLED and keeps cursor when cancelled", async () => {
@@ -357,19 +363,36 @@ describe("Import and Snapshots", () => {
       );
       const service = new ImportService(site.id, site, connector, {});
 
-      // Cancel before starting - loop never runs, cursor stays null
+      const importPromise = service.importFromListing({ limit: 1000 });
+      // Wait for page 1 cursor to be saved, then cancel before page 2 starts
+      for (let i = 0; i < 200; i++) {
+        const run = await prisma.importRun.findFirst({
+          where: { siteId: site.id, status: "RUNNING" },
+          orderBy: { startedAt: "desc" },
+        });
+        if (run && run.cursor != null) break;
+        await new Promise(r => setTimeout(r, 5));
+      }
       service.cancel();
-      const result = await service.importFromListing({ limit: 1000 });
+      const result = await importPromise;
 
       expect(result.status).toBe("CANCELLED");
-      expect(result.cursor).toBeNull();
+      expect(result.cursor).not.toBeNull();
+      expect(result.imported).toBeGreaterThanOrEqual(100); // at least page 1 completed
 
       const run = await prisma.importRun.findUnique({ where: { id: result.importRunId } });
       expect(run!.status).toBe("CANCELLED");
-      expect(run!.cursor).toBeNull();
+      expect(run!.cursor).not.toBeNull();
+
+      // Resume continues from the cancelled cursor (new service instance - cancelled flag resets)
+      const resumeService = new ImportService(site.id, site, connector, {});
+      const resumeResult = await resumeService.importFromListing({ resume: true });
+      expect(resumeResult.status).toBe("COMPLETED");
+      const remainingCount = await prisma.item.count({ where: { siteId: site.id } });
+      expect(remainingCount).toBe(150);
     });
 
-    it("cursor mid-page limit does not skip or repeat items on resume", async () => {
+    it("cursor mid-page limit does not skip or repeat items on resume (page-number cursor)", async () => {
       const app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
@@ -387,22 +410,45 @@ describe("Import and Snapshots", () => {
         data: { workspaceId: workspace.id, name: "Test Site", baseUrl: "https://example.com", platform: "WOOCOMMERCE" },
       });
 
+      // 250 items so resume has work after the mid-page limit stop
       const items = new Map<string, NormalizedItem>();
-      for (let i = 1; i <= 150; i++) {
+      for (let i = 1; i <= 250; i++) {
         items.set(`ext-${i}`, makeItem(`ext-${i}`, `Product ${i}`));
       }
 
-      const connector = new FakeConnector(
+      // Page-number cursor connector: cursor is a 1-indexed page number
+      class PageNumberConnector extends FakeConnector {
+        protected async doListItems(cursor?: string, pageSize = 100) {
+          this.listItemsCalls.push({ cursor, pageSize });
+          const page = cursor ? Number(cursor) : 1;
+          const start = (page - 1) * pageSize;
+          const end = start + pageSize;
+          const all = Array.from(this.items.values());
+          const pageItems = all.slice(start, end);
+          return {
+            items: pageItems.map((item) => ({
+              externalId: item.externalId,
+              title: item.title,
+              slug: item.slug,
+              url: item.url,
+              imageUrl: item.images[0]?.url ?? "",
+            })),
+            nextCursor: end < all.length ? String(page + 1) : undefined,
+          };
+        }
+      }
+
+      const connector = new PageNumberConnector(
         { id: site.id, baseUrl: site.baseUrl, rateLimitPerMin: 30, concurrency: 2 },
         {},
         { items }
       );
       const service = new ImportService(site.id, site, connector, {});
 
-      // First import with limit=10 (stops mid-page, before nextCursor=100)
-      const result1 = await service.importFromListing({ limit: 10 });
-      expect(result1.imported).toBe(10);
-      expect(result1.cursor).toBe("10"); // Items processed, not connector's nextCursor
+      // First import with limit=150 (stops mid-page 2)
+      const result1 = await service.importFromListing({ limit: 150 });
+      expect(result1.imported).toBe(150);
+      expect(result1.cursor).toBe("2"); // current page, not advanced
 
       // Leave the run in RUNNING state to simulate an interrupted import
       await prisma.importRun.update({
@@ -410,14 +456,15 @@ describe("Import and Snapshots", () => {
         data: { status: "RUNNING" },
       });
 
-      // Resume - should continue from cursor="10", not skip items 10-99
-      const result2 = await service.importFromListing({ resume: true, limit: 10 });
-      expect(result2.imported).toBe(10); // items 11-20
-      expect(result2.cursor).toBe("20");
+      // Resume continues from cursor="2", upsert skips items 101-150
+      const result2 = await service.importFromListing({ resume: true });
+      expect(result2.status).toBe("COMPLETED");
+      expect(result2.imported).toBe(100); // items 151-250 newly imported
+      expect(result2.updated).toBe(50); // items 101-150 already existed
 
-      // Verify exactly 20 items exist (no skips, no repeats)
+      // Verify exactly 250 items exist (no skips, no repeats)
       const count = await prisma.item.count({ where: { siteId: site.id } });
-      expect(count).toBe(20);
+      expect(count).toBe(250);
     });
 
     it("marks FAILED with cursor kept when connector throws", async () => {

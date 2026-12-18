@@ -210,21 +210,28 @@ export class ImportService {
 
     try {
       while (!this.cancelled) {
-        const pageStart = cursor ? Number(cursor) : 0;
         const page = await this.connector.listItems(cursor, LISTING_PAGE_SIZE);
         const connectorNextCursor = page.nextCursor;
-        cursor = connectorNextCursor ?? null;
 
+        let pageProcessed = 0;
         for (const ref of page.items) {
           if (this.cancelled) break;
           if (limit !== undefined && processed >= limit) break;
           processed++;
+          pageProcessed++;
           const result = await this.upsertItemRef(ref, "product");
           if (result.created) imported++; else updated++;
         }
 
-        if (limit !== undefined && processed >= limit) {
-          cursor = String(pageStart + processed);
+        const limitHit = limit !== undefined && processed >= limit;
+        const stoppedMidPage = limitHit && pageProcessed < page.items.length;
+
+        // Only advance cursor when we did not stop mid-page and are not cancelled.
+        // If limit stopped us mid-page, keep cursor at the current page so resume
+        // re-reads it and upsert skips already-imported items.
+        // If cancelled, keep cursor unchanged so resume re-reads the current page.
+        if (!this.cancelled && (!stoppedMidPage || !connectorNextCursor)) {
+          cursor = connectorNextCursor ?? null;
         }
 
         await prisma.importRun.update({
@@ -232,7 +239,7 @@ export class ImportService {
           data: { cursor },
         });
         if (!connectorNextCursor) break;
-        if (limit !== undefined && processed >= limit) break;
+        if (limitHit) break;
       }
 
       const status = this.cancelled ? "CANCELLED" : "COMPLETED";
