@@ -15,14 +15,20 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
-    "site:test": "tsx scripts/site-test.ts"
+    "site:test": "tsx scripts/site-test.ts",
+    "import:all": "tsx scripts/import-all.ts",
+    "import:csv": "tsx scripts/import-csv.ts",
+    "site:counts": "tsx scripts/site-counts.ts",
+    "snapshot:fetch": "tsx scripts/snapshot-fetch.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",
     "@siteseo/shared": "0.0.0",
+    "@types/multer": "^2.3.0",
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "helmet": "^7.1.0",
+    "multer": "^2.5.0",
     "pino": "^8.0.0",
     "pino-http": "^9.0.0",
     "pino-pretty": "^11.0.0",

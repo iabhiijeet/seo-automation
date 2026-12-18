@@ -17,6 +17,16 @@ import {
   deleteSiteHandler,
   testSiteConnectionHandler,
 } from "./routes/sites";
+import {
+  importCsvHandler,
+  importListingHandler,
+  importRunsHandler,
+  siteCountsHandler,
+  listItemsHandler,
+  getItemHandler,
+  getItemSnapshotHandler,
+  fetchItemHandler,
+} from "./routes/import";
 
 export function createApp(): Application {
   const app = express() as unknown as Application & { use: (arg: any) => void };
@@ -61,6 +71,18 @@ export function createApp(): Application {
   app.patch("/api/sites/:id", updateSiteHandler);
   app.delete("/api/sites/:id", deleteSiteHandler);
   app.post("/api/sites/:id/test", testSiteConnectionHandler);
+
+  // Import routes
+  app.post("/api/sites/:id/import/csv", importCsvHandler as any);
+  app.post("/api/sites/:id/import/listing", importListingHandler as any);
+  app.get("/api/sites/:id/import/runs", importRunsHandler as any);
+  app.get("/api/sites/:id/counts", siteCountsHandler as any);
+
+  // Item routes
+  app.get("/api/items", listItemsHandler as any);
+  app.get("/api/items/:id", getItemHandler as any);
+  app.get("/api/items/:id/snapshot", getItemSnapshotHandler as any);
+  app.post("/api/items/:id/fetch", fetchItemHandler as any);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

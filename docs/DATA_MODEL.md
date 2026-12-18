@@ -95,6 +95,25 @@ Original content captured before overwrite. One per Item version.
 Relations: item (Item)
 OnDelete: item → Cascade (snapshots deleted when item deleted)
 Index: @@index([itemId])
+Index: @@index([itemId, capturedAt])
+
+### ImportRun
+Records an import execution (listing or CSV) for a Site.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| siteId | String | FK to Site |
+| source | ImportSource | CSV, LISTING |
+| status | ImportStatus @default(RUNNING) | RUNNING, COMPLETED, FAILED, CANCELLED |
+| cursor | String? | Pagination cursor for resume |
+| totals | Json? | Aggregated totals (e.g. per-status counts) |
+| startedAt | DateTime @default(now()) | |
+| finishedAt | DateTime? | |
+| lastError | String? | Error message if status is FAILED |
+
+Relations: site (Site)
+OnDelete: site → Cascade
 
 ### ContentType
 Defines output fields, limits, and rules for a content type.
@@ -203,6 +222,12 @@ PENDING, FETCHING, GENERATING, VALIDATING, AWAITING_APPROVAL, APPROVED, PUBLISHI
 
 ### GeneratedContentStatus
 DRAFT, VALID, INVALID, APPROVED, REJECTED, PUBLISHED
+
+### ImportSource
+CSV, LISTING
+
+### ImportStatus
+RUNNING, COMPLETED, FAILED, CANCELLED
 
 ## Item Lifecycle
 

@@ -54,6 +54,18 @@ enum GeneratedContentStatus {
   PUBLISHED
 }
 
+enum ImportSource {
+  CSV
+  LISTING
+}
+
+enum ImportStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
 model Workspace {
   id        String   @id @default(cuid())
   name      String
@@ -104,6 +116,7 @@ model Site {
   items          Item[]
   promptTemplates PromptTemplate[]
   auditLogs      AuditLog[]
+  importRuns     ImportRun[]
 
   @@map("sites")
   @@unique([workspaceId, baseUrl])
@@ -148,7 +161,25 @@ model Snapshot {
   item    Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@index([itemId])
+  @@index([itemId, capturedAt])
   @@map("snapshots")
+}
+
+model ImportRun {
+  id          String   @id @default(cuid())
+  siteId      String
+  source      ImportSource
+  status      ImportStatus @default(RUNNING)
+  cursor      String?
+  totals      Json?
+  startedAt   DateTime @default(now())
+  finishedAt  DateTime?
+  lastError   String?
+
+  site    Site   @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, startedAt])
+  @@map("import_runs")
 }
 
 model ContentType {

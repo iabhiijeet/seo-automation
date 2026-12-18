@@ -33,3 +33,8 @@
 | 29 | 2026-12-18 | Site deletion refused (409) when items exist | Cascade delete site and items | Items reference external records; pausing via status is the normal way to stop a site |
 | 30 | 2026-12-18 | Response serializer allow-list excludes encryptedCredentials | Return encryptedCredentials in responses | Ensures encrypted credential material never leaves the API |
 | 31 | 2026-12-18 | Rate limit on /api/sites/:id/test: 6/min per site | Stricter or more lenient limits | Connection tests hit live sites; 6/min balances testing with not overwhelming targets |
+| 32 | 2026-12-18 | ImportRun tracks cursor for resume; cursor preserved on CANCELLED/FAILED | Reset cursor on non-completed status | Enables resumable imports; keeps partial progress |
+| 33 | 2026-12-18 | importFromListing limit caps total items processed (not per-page pageSize) | Limit per page | Prevents runaway imports; pageSize stays at LISTING_PAGE_SIZE (100) |
+| 34 | 2026-12-18 | Snapshot raw JSON truncated at 256KB with safe JSON boundary back-off | Truncate mid-string; store full raw | Prevents oversized JSON in DB; truncated flag and rawSize reported for transparency |
+| 35 | 2026-12-18 | Secret-like keys scrubbed from raw JSON before storage (camelCase + snake_case key/secret/token/password suffixes) | Only snake_case suffixes | Catches WooCommerce consumerKey/consumerSecret and similar credential fields |
+| 36 | 2026-12-18 | Item status unchanged when snapshot fetched on AWAITING_APPROVAL items | Always set PENDING on fetch | Prevents overwriting human approval state with FETCHING/PENDING |

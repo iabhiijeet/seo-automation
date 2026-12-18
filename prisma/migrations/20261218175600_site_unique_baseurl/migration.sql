@@ -1,4 +1,4 @@
-// Migration: Add unique constraint on Site(workspaceId, baseUrl)
+-- Migration: Add unique constraint on Site(workspaceId, baseUrl)
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Site_workspaceId_baseUrl_key" ON "Site"("workspaceId", "baseUrl");
+CREATE UNIQUE INDEX "sites_workspaceId_baseUrl_key" ON "sites"("workspaceId", "baseUrl");

@@ -16,20 +16,26 @@ export interface FakeConnectorOptions {
   failOnGetItem?: string;
   failOnUpdateItem?: string;
   failOnUpdateImageAlt?: string;
+  failOnListItems?: boolean;
   dryRun?: boolean;
   updateCalls?: Array<{ externalId: string; patch: ItemPatch }>;
   updateImageAltCalls?: Array<{ imageRef: ImageRef; alt: string }>;
+  totals?: Record<string, number>;
+  listItemsCalls?: Array<{ cursor?: string | undefined; pageSize?: number | undefined }>;
 }
 
 export class FakeConnector extends BaseConnector {
-  private items: Map<string, NormalizedItem>;
+  items: Map<string, NormalizedItem>;
   private readonly failOnExternalId?: string;
   private readonly failOnTestConnection: boolean;
   private readonly failOnGetItem?: string;
   private readonly failOnUpdateItem?: string;
   private readonly failOnUpdateImageAlt?: string;
+  private readonly failOnListItems?: boolean;
   readonly updateCalls: Array<{ externalId: string; patch: ItemPatch }>;
   readonly updateImageAltCalls: Array<{ imageRef: ImageRef; alt: string }>;
+  readonly totals: Record<string, number>;
+  readonly listItemsCalls: Array<{ cursor?: string | undefined; pageSize?: number | undefined }>;
 
   constructor(
     config: SiteConfig,
@@ -43,8 +49,11 @@ export class FakeConnector extends BaseConnector {
     this.failOnGetItem = options.failOnGetItem;
     this.failOnUpdateItem = options.failOnUpdateItem;
     this.failOnUpdateImageAlt = options.failOnUpdateImageAlt;
+    this.failOnListItems = options.failOnListItems ?? false;
     this.updateCalls = options.updateCalls ?? [];
     this.updateImageAltCalls = options.updateImageAltCalls ?? [];
+    this.totals = options.totals ?? {};
+    this.listItemsCalls = options.listItemsCalls ?? [];
   }
 
   protected getDefaultCapabilities(): Capabilities {
@@ -64,6 +73,10 @@ export class FakeConnector extends BaseConnector {
     cursor?: string,
     pageSize = 10
   ): Promise<{ items: ItemRef[]; nextCursor?: string }> {
+    this.listItemsCalls.push({ cursor, pageSize });
+    if (this.failOnListItems) {
+      throw new Error("List items failed");
+    }
     const all = Array.from(this.items.values());
     const start = cursor ? Number(cursor) : 0;
     const end = start + pageSize;
@@ -78,6 +91,10 @@ export class FakeConnector extends BaseConnector {
       })),
       nextCursor: end < all.length ? String(end) : undefined,
     };
+  }
+
+  getTotals(): Record<string, number> {
+    return { ...this.totals };
   }
 
   protected async doGetItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }> {

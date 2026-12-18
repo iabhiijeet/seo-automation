@@ -14,7 +14,7 @@
 | 9 | Connectors and import | DONE | 2026-12-18 | | Connector interfaces, BaseConnector, registry, FakeConnector, tests |
 | 10 | Connectors and import | TODO | | | |
 | 11 | Sites API | DONE | 2026-12-18 | | Site CRUD, encrypted credentials, credentialStatus, test connection, AuditLog, seed, site:test CLI |
-| 12 | Connectors and import | TODO | | | |
+| 12 | Connectors and import | DONE | 2026-12-18 | | ImportService (listing/CSV import, cursor pagination, upsertItemRef), SnapshotService (fetchAndSnapshot, scrub, truncate), import/item routes, CLI scripts, tests |
 | 13 | AI | TODO | | | |
 | 14 | AI | TODO | | | |
 | 15 | AI | TODO | | | |

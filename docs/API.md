@@ -289,6 +289,196 @@ Test the connection to a site by building its connector and calling `testConnect
 
 No credentials, ciphertext, or master key ever appear in responses, logs, or error messages.
 
+## Import Endpoints
+
+All import endpoints are under `/api/sites/:id/import` and `/api/items`. All require a valid session cookie and are scoped to the user's workspace.
+
+### POST /api/sites/:id/import/listing
+
+Import items from a connected site via connector `listItems()` pagination. Creates an ImportRun record and upserts items as PENDING.
+
+**Request:**
+```json
+{
+  "limit": 10
+}
+```
+
+**Required headers:** `X-Requested-With: ssa` AND `Content-Type: application/json` (CSRF protection)
+
+**Response (200):**
+```json
+{
+  "importRunId": "cmx...",
+  "status": "COMPLETED",
+  "source": "LISTING",
+  "imported": 10,
+  "updated": 0,
+  "cursor": "10"
+}
+```
+
+**Response (400):** `limit` above 100
+**Response (404):** Site not found
+**Response (401):** Unauthorized
+
+### GET /api/sites/:id/import/runs
+
+List latest ImportRun records for a site.
+
+**Response (200):**
+```json
+{
+  "importRuns": [
+    {
+      "id": "cmx...",
+      "source": "LISTING",
+      "status": "COMPLETED",
+      "cursor": "10",
+      "totals": {},
+      "startedAt": "2026-12-18T22:00:00.000Z",
+      "finishedAt": "2026-12-18T22:01:00.000Z",
+      "lastError": null,
+      "createdAt": "2026-12-18T22:00:00.000Z"
+    }
+  ]
+}
+```
+
+**Response (404):** Site not found
+**Response (401):** Unauthorized
+
+### GET /api/sites/:id/counts
+
+Get item counts by status for a WooCommerce site (via connector `getTotals()`).
+
+**Response (200):**
+```json
+{
+  "publish": 1200,
+  "draft": 300,
+  "private": 50,
+  "pending": 100
+}
+```
+
+**Response (404):** Site not found
+**Response (401):** Unauthorized
+
+## Item Endpoints
+
+### GET /api/items
+
+List items for a site with pagination, filtering, and search. Snapshots and raw JSON are not included in the list response.
+
+**Query parameters:**
+- `siteId` (required) — filter by site
+- `page` (default 1) — page number
+- `pageSize` (default 50) — items per page
+- `status` — filter by item status (can repeat for multiple statuses)
+- `contentType` — filter by content type (e.g. "product")
+- `q` — search by title, slug, or externalId
+
+**Response (200):**
+```json
+{
+  "items": [
+    {
+      "id": "cmx...",
+      "siteId": "cmx...",
+      "externalId": "ext-1",
+      "contentType": "product",
+      "title": "Alpha Product",
+      "slug": "alpha-product",
+      "url": "https://example.com/1",
+      "imageUrl": null,
+      "status": "PENDING",
+      "lastError": null,
+      "lastProcessedAt": null,
+      "createdAt": "2026-12-18T22:00:00.000Z",
+      "updatedAt": "2026-12-18T22:00:00.000Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 50,
+  "total": 1
+}
+```
+
+**Response (400):** Missing `siteId` parameter
+**Response (404):** Site not found or not in your workspace
+**Response (401):** Unauthorized
+
+### GET /api/items/:id
+
+Get a single item by ID, with latest snapshot summary.
+
+**Response (200):**
+```json
+{
+  "id": "cmx...",
+  "siteId": "cmx...",
+  "externalId": "ext-1",
+  "contentType": "product",
+  "title": "Alpha Product",
+  "slug": "alpha-product",
+  "url": "https://example.com/1",
+  "imageUrl": null,
+  "status": "PENDING",
+  "lastError": null,
+  "lastProcessedAt": null,
+  "createdAt": "2026-12-18T22:00:00.000Z",
+  "updatedAt": "2026-12-18T22:00:00.000Z",
+  "latestSnapshot": {
+    "id": "cmx...",
+    "capturedAt": "2026-12-18T22:00:00.000Z"
+  },
+  "snapshotCount": 1
+}
+```
+
+**Response (404):** Item not found or not in your workspace
+**Response (401):** Unauthorized
+
+### GET /api/items/:id/snapshot
+
+Get the original snapshot for an item.
+
+**Query parameters:**
+- `raw` (optional) — set to `true` to return raw JSON instead of normalized
+
+**Response (200):**
+```json
+{
+  "snapshotId": "cmx...",
+  "itemId": "cmx...",
+  "normalized": { "title": "...", "slug": "...", ... },
+  "raw": { ... },
+  "capturedAt": "2026-12-18T22:00:00.000Z"
+}
+```
+
+**Response (404):** No snapshot exists for this item
+**Response (401):** Unauthorized
+
+### POST /api/items/:id/fetch
+
+Fetch current content from the connector and create a new snapshot. Does not change status of AWAITING_APPROVAL items.
+
+**Response (200):**
+```json
+{
+  "snapshotId": "cmx...",
+  "isOriginal": true,
+  "truncated": false,
+  "rawSize": 1234,
+  "item": { ... }
+}
+```
+
+**Response (404):** Item not found
+**Response (401):** Unauthorized
+
 ## Status Codes
 
 - 200 — Success

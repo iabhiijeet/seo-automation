@@ -27,10 +27,14 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
 - `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting, AuditLog writing. (BUILT — Prompt #8)
 - `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
+- `src/routes/import.ts` — GET/POST /api/items, GET/POST /api/items/:id, GET /api/items/:id/snapshot, POST /api/items/:id/fetch, POST /api/sites/:id/import/listing, GET /api/sites/:id/import/runs, GET /api/sites/:id/counts. (BUILT — Prompt #12)
 - `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
+- `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
+- `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, oversized raw truncation). (BUILT — Prompt #12)
+- `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
 - `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. (BUILT — Prompt #9)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
-- `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl). (see DATA_MODEL.md)
+- `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]). (see DATA_MODEL.md)
 
 ## Components (planned)
 
@@ -47,10 +51,10 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Item lifecycle
 
-1. Import item from site via connector (PLANNED)
+1. Import item from site via connector. (BUILT — Prompt #12: ImportService, listing/CSV import)
 2. Generate SEO content via LLM + PromptTemplate (PLANNED)
 3. Human review and approval (PLANNED)
-4. Snapshot original content (PLANNED)
+4. Snapshot original content before overwrite. (BUILT — Prompt #12: SnapshotService, fetchAndSnapshot)
 5. Publish via connector (PLANNED)
 6. Verify by re-reading; abort if live content changed since snapshot (PLANNED)
 7. Log to PublishingLog and AuditLog (PLANNED)
