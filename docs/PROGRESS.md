@@ -10,7 +10,7 @@
 | 5 | Feasibility scripts | DONE | 2026-12-18 | | 04-test-seo-write.ts: Rank Math SEO meta write via wc/v3 meta_data (all PASS) |
 | 6 | Feasibility scripts | IN PROGRESS | 2026-12-18 | | 05-test-alt-text.ts: media alt_text write via wp/v2/media/{id} (200 OK); description side-effect detected; public alt cached by LiteSpeed |
 | 7 | Backend foundation | IN PROGRESS | 2026-12-18 | | Express API, Prisma schema, migration, health endpoint |
-| 8 | Backend foundation | TODO | | | |
+| 8 | Backend foundation | IN PROGRESS | 2026-12-18 | | Crypto, auth, JWT, RBAC, CSRF, rate limiting |
 | 9 | Connectors and import | TODO | | | |
 | 10 | Connectors and import | TODO | | | |
 | 11 | Connectors and import | TODO | | | |

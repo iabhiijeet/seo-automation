@@ -8,6 +8,26 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url("DATABASE_URL must be a valid PostgreSQL connection string"),
   REDIS_URL: z.string().url("REDIS_URL must be a valid Redis connection string").optional(),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
+  ADMIN_EMAIL: z.string().email("ADMIN_EMAIL must be a valid email address"),
+  ADMIN_PASSWORD: z
+    .string()
+    .min(12, "ADMIN_PASSWORD must be at least 12 characters"),
+  JWT_SECRET: z
+    .string()
+    .min(32, "JWT_SECRET must be at least 32 characters"),
+  MASTER_KEY: z.string().refine(
+    (val) => {
+      try {
+        const decoded = Buffer.from(val, "base64");
+        return decoded.length === 32;
+      } catch {
+        return false;
+      }
+    },
+    { message: "MASTER_KEY must be base64 and decode to exactly 32 bytes" },
+  ),
+  COOKIE_SECURE: z.string().default("true").transform((val) => val === "true"),
+  JWT_EXPIRES_IN: z.string().default("12h"),
 });
 
 type Env = z.infer<typeof envSchema>;
@@ -37,7 +57,6 @@ export function env(): Env {
   return _env;
 }
 
-// Test-only reset
 export function _resetEnvForTest(): void {
   _env = null;
 }

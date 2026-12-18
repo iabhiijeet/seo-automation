@@ -17,3 +17,11 @@
 | 13 | 2026-12-18 | Zod for env validation | Manual validation; dotenv only | Fail-fast on missing config; type-safe env object |
 | 14 | 2026-12-18 | Vitest for testing | Jest | Native ESM support; faster; TypeScript-first |
 | 15 | 2026-12-18 | Docker Compose with Postgres + Redis (127.0.0.1 only) | External managed DB | Local development parity; ports bound to loopback only |
+| 16 | 2026-12-18 | AES-256-GCM for credential encryption | Fernet; AWS KMS; HashiCorp Vault | Built into Node crypto; master key in env; versioned payloads for rotation |
+| 17 | 2026-12-18 | Versioned crypto payload ("v1:<keyId>:<iv>:<tag>:<ciphertext>") | Single-key format | Supports future key rotation without re-encrypting all data |
+| 18 | 2026-12-18 | JWT session in httpOnly cookie ("ssa_session") | JWT in localStorage; Bearer header | Cookie is not accessible to JavaScript; XSS-resistant; SameSite=Lax adds CSRF protection |
+| 19 | 2026-12-18 | Deny-by-default auth on /api routes | Allow-list only | New routes are protected automatically; explicit allow-list for public routes |
+| 20 | 2026-12-18 | CSRF via X-Requested-With: ssa header | SameSite=Strict; CSRF tokens | Simple header check; works with SameSite=Lax cookie; no token management |
+| 21 | 2026-12-18 | In-memory rate limiting (5/15min per IP+email) | Redis; database | Simple for now; moves to Redis in Prompt #23 when BullMQ is introduced |
+| 22 | 2026-12-18 | bcrypt cost 12 for password hashing | Argon2; scrypt | Widely supported; good security/performance balance |
+| 23 | 2026-12-18 | JWT contains only userId, workspaceId, role | JWT with full user profile | Minimal token size; no sensitive data in token; user details fetched from DB on each request |

@@ -10,6 +10,8 @@ const redactPaths = [
   "req.body.appPassword",
   "req.body.apiKey",
   "req.body.secret",
+  "req.body.masterKey",
+  "req.body.jwtSecret",
 ];
 
 export const logger = pino({

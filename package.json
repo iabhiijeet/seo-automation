@@ -8,14 +8,20 @@
   "scripts": {},
   "devDependencies": {
     "@prisma/client": "^5.22.0",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
     "@types/supertest": "^7.2.1",
+    "bcrypt": "^6.0.0",
+    "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "eslint": "^10.17.0",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
+    "jsonwebtoken": "^9.0.3",
     "pino": "^10.4.0",
     "prisma": "^5.22.0",
     "supertest": "^7.3.2",
@@ -28,6 +34,7 @@
     "prisma@5.22.0": true,
     "@prisma/engines@5.22.0": true,
     "@prisma/client@5.22.0": true,
-    "@prisma/client@7.10.1": true
+    "@prisma/client@7.10.1": true,
+    "bcrypt@6.0.0": true
   }
 }

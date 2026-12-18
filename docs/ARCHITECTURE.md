@@ -21,6 +21,11 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/middleware/errorHandler.ts` — Centralized error handler + 404 handler.
 - `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
 - `src/lib/db.ts` — Prisma client singleton.
+- `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads, keyId support for rotation. (BUILT — Prompt #8)
+- `src/lib/auth.ts` — bcrypt password hashing, JWT HS256 sign/verify. (BUILT — Prompt #8)
+- `src/middleware/auth.ts` — loadUser, requireAuth, requireRole, csrfProtection middleware. (BUILT — Prompt #8)
+- `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
+- `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting, AuditLog writing. (BUILT — Prompt #8)
 - `prisma/schema.prisma` — Full data model (see DATA_MODEL.md).
 
 ## Components (planned)
@@ -57,8 +62,15 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Security
 
-- Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. (PLANNED — Prompt #8)
+- Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. (BUILT — Prompt #8)
 - Connector write allow-list enforced in code. (PLANNED)
 - No hardcoded site or platform details outside connectors. (PLANNED)
 - Server-side pagination everywhere. (PLANNED)
 - CORS disabled by default; web app uses same-origin proxy. (BUILT)
+- JWT session in httpOnly cookie (`ssa_session`), SameSite=Lax, Secure in production. (BUILT — Prompt #8)
+- Bcrypt password hashing (cost 12). (BUILT — Prompt #8)
+- Deny-by-default auth: requireAuth applied to all /api routes, explicit allow-list for /health and POST /api/auth/login. (BUILT — Prompt #8)
+- CSRF protection: X-Requested-With: ssa header or application/json content type required on POST/PUT/PATCH/DELETE under /api. (BUILT — Prompt #8)
+- Rate limiting on login: 5 attempts per 15 minutes per IP + email (in memory, moves to Redis later). (BUILT — Prompt #8)
+- AuditLog entries for login success, login failure, logout. (BUILT — Prompt #8)
+- Pino logger with redaction of authorization headers, cookies, passwords, keys, secrets. (BUILT)
