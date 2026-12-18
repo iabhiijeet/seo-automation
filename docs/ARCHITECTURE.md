@@ -37,7 +37,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 ## Integrations
 
 - WooCommerce REST API — `GET` Verified (200, product 186782); `PUT` write/update Verified (short_description and Rank Math meta keys modify + restore, all field diff checks PASS). See FINDINGS.md.
-- WordPress REST API — core index `/wp-json/` public (200, no auth). `wp/v2/users/me` returns 401 `incorrect_password` with current WP app password — media attachment writes blocked until valid WP app password configured. PLANNED.
+- WordPress REST API — core index `/wp-json/` public (200, no auth). `wp/v2/users/me` returns 200 with valid app password (user ID 53). Media attachment write `POST /wp/v2/media/{id}` Verified (alt_text write + restore PASS). Side effect: `description` auto-updated from alt/title. PLANNED.
 - Shopify Admin API (PLANNED — see FINDINGS.md).
 - Rank Math / Yoast / native SeoAdapter — Rank Math SEO data confirmed in WooCommerce product `meta_data` (6 keys). Write path Verified via WooCommerce product `meta_data` PUT (rank_math_title, rank_math_description, rank_math_focus_keyword all writable, public page reflects changes, no side effects). See FINDINGS.md.
 - LLM provider (PLANNED)
