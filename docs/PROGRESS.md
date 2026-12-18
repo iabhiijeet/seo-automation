@@ -6,7 +6,7 @@
 | 1 | Feasibility scripts | TODO | | | |
 | 2 | Feasibility scripts | DONE | 2026-12-18 | | 02-inspect-seo.ts: SEO routes + product meta inspection |
 | 3 | Feasibility scripts | DONE | 2026-12-18 | | 02-inspect-seo.ts: /wp-json/ index (no auth), rankmath/v1 routes, product SEO meta, app password check |
-| 4 | Feasibility scripts | TODO | | | |
+| 4 | Feasibility scripts | DONE | 2026-12-18 | | 03-test-write.ts: safe WooCommerce PUT write test (all checks PASS) |
 | 5 | Feasibility scripts | TODO | | | |
 | 6 | Feasibility scripts | TODO | | | |
 | 7 | Backend foundation | TODO | | | |
