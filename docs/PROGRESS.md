@@ -1,0 +1,36 @@
+# PROGRESS
+
+| # | title | status | date | commit | notes |
+|---|-------|--------|------|--------|-------|
+| 0 | Setup | DONE | 2026-12-18 | | docs and protocol |
+| 1 | Feasibility scripts | TODO | | | |
+| 2 | Feasibility scripts | TODO | | | |
+| 3 | Feasibility scripts | TODO | | | |
+| 4 | Feasibility scripts | TODO | | | |
+| 5 | Feasibility scripts | TODO | | | |
+| 6 | Feasibility scripts | TODO | | | |
+| 7 | Backend foundation | TODO | | | |
+| 8 | Backend foundation | TODO | | | |
+| 9 | Connectors and import | TODO | | | |
+| 10 | Connectors and import | TODO | | | |
+| 11 | Connectors and import | TODO | | | |
+| 12 | Connectors and import | TODO | | | |
+| 13 | AI | TODO | | | |
+| 14 | AI | TODO | | | |
+| 15 | AI | TODO | | | |
+| 16 | Publishing | TODO | | | |
+| 17 | Publishing | TODO | | | |
+| 18 | Dashboard | TODO | | | |
+| 19 | Dashboard | TODO | | | |
+| 20 | Dashboard | TODO | | | |
+| 21 | Dashboard | TODO | | | |
+| 22 | Dashboard | TODO | | | |
+| 23 | Queue and bulk | TODO | | | |
+| 24 | Queue and bulk | TODO | | | |
+| 25 | Hardening | TODO | | | |
+| 26 | Hardening | TODO | | | |
+| 27 | Hardening | TODO | | | |
+| 28 | Hardening | TODO | | | |
+| 29 | More platforms | TODO | | | |
+| 30 | More platforms | TODO | | | |
+| 31 | More platforms | TODO | | | |
