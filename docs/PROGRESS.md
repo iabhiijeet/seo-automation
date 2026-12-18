@@ -4,7 +4,7 @@
 |---|-------|--------|------|--------|-------|
 | 0 | Setup | DONE | 2026-12-18 | | docs and protocol |
 | 1 | Feasibility scripts | TODO | | | |
-| 2 | Feasibility scripts | TODO | | | |
+| 2 | Feasibility scripts | DONE | 2026-12-18 | | 02-inspect-seo.ts: SEO routes + product meta inspection |
 | 3 | Feasibility scripts | TODO | | | |
 | 4 | Feasibility scripts | TODO | | | |
 | 5 | Feasibility scripts | TODO | | | |
