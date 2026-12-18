@@ -25,3 +25,7 @@
 | 21 | 2026-12-18 | In-memory rate limiting (5/15min per IP+email) | Redis; database | Simple for now; moves to Redis in Prompt #23 when BullMQ is introduced |
 | 22 | 2026-12-18 | bcrypt cost 12 for password hashing | Argon2; scrypt | Widely supported; good security/performance balance |
 | 23 | 2026-12-18 | JWT contains only userId, workspaceId, role | JWT with full user profile | Minimal token size; no sensitive data in token; user details fetched from DB on each request |
+| 24 | 2026-12-18 | doUpdateItem pattern: BaseConnector.updateItem calls assertWritable before delegating to protected doUpdateItem | Subclass implements public updateItem directly | Ensures write allow-list can never be bypassed by subclasses |
+| 25 | 2026-12-18 | SeoAdapter as mapping, not HTTP client | SeoAdapter as second HTTP client | buildSeoWrite returns a patch fragment for the connector to apply; avoids duplicate HTTP logic and credentials handling |
+| 26 | 2026-12-18 | ConnectorError messages never contain credentials or raw upstream bodies | Include raw error bodies in messages | Prevents secret leakage through error messages and logs |
+| 27 | 2026-12-18 | Credentials passed into Connector constructor from outside | Connector reads credentials from DB/master key itself | Connector never touches database or master key; credentials are decrypted at the service layer and passed in |

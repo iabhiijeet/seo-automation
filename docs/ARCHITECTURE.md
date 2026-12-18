@@ -26,13 +26,15 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/middleware/auth.ts` — loadUser, requireAuth, requireRole, csrfProtection middleware. (BUILT — Prompt #8)
 - `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
 - `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting, AuditLog writing. (BUILT — Prompt #8)
+- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. (BUILT — Prompt #9)
+- `packages/shared/` — Shared types and zod schemas: NormalizedItem, WritableField, ItemPatch, Capabilities, ItemRef, SeoAdapter, DryRunResult. (BUILT — Prompt #9)
 - `prisma/schema.prisma` — Full data model (see DATA_MODEL.md).
 
 ## Components (planned)
 
 - Workspace, User, Site — multi-tenancy. (BUILT in schema)
-- Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (PLANNED)
-- SeoAdapter — Rank Math / Yoast / native. (PLANNED)
+- Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (BUILT — Prompt #9: interfaces and infrastructure only, no real platform implementations yet)
+- SeoAdapter — Rank Math / Yoast / native. (BUILT — Prompt #9: interface defined, no implementations yet)
 - ContentType — defines output fields, limits, rules. (BUILT in schema)
 - Item — reference to an external record. (BUILT in schema)
 - Snapshot — original content before overwrite. (BUILT in schema)
@@ -63,7 +65,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 ## Security
 
 - Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. (BUILT — Prompt #8)
-- Connector write allow-list enforced in code. (PLANNED)
+- Connector write allow-list enforced in code via BaseConnector.assertWritable() called before doUpdateItem. (BUILT — Prompt #9)
 - No hardcoded site or platform details outside connectors. (PLANNED)
 - Server-side pagination everywhere. (PLANNED)
 - CORS disabled by default; web app uses same-origin proxy. (BUILT)

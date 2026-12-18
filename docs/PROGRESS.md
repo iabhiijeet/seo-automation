@@ -11,7 +11,7 @@
 | 6 | Feasibility scripts | IN PROGRESS | 2026-12-18 | | 05-test-alt-text.ts: media alt_text write via wp/v2/media/{id} (200 OK); description side-effect detected; public alt cached by LiteSpeed |
 | 7 | Backend foundation | IN PROGRESS | 2026-12-18 | | Express API, Prisma schema, migration, health endpoint |
 | 8 | Backend foundation | IN PROGRESS | 2026-12-18 | | Crypto, auth, JWT, RBAC, CSRF, rate limiting |
-| 9 | Connectors and import | TODO | | | |
+| 9 | Connectors and import | DONE | 2026-12-18 | | Connector interfaces, BaseConnector, registry, FakeConnector, tests |
 | 10 | Connectors and import | TODO | | | |
 | 11 | Connectors and import | TODO | | | |
 | 12 | Connectors and import | TODO | | | |

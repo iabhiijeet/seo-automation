@@ -2,7 +2,7 @@
 
 ## Current state
 
-Backend foundation with crypto and auth built (Prompt #8). Express + TypeScript app with:
+Backend foundation with crypto, auth, and connector interfaces built (Prompts #8 and #9). Express + TypeScript app with:
 
 - `src/app.ts` — Express app: helmet, CORS (disabled by default), pino-http logging, JSON body limit (1MB), request-id middleware, cookie-parser, CSRF protection, auth middleware, routes, 404 handler, centralized error handler
 - `src/server.ts` — Starts server, fail-fast env validation, uncaught exception/unhandled rejection handlers
@@ -16,22 +16,35 @@ Backend foundation with crypto and auth built (Prompt #8). Express + TypeScript 
 - `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads ("v1:<keyId>:<iv>:<tag>:<ciphertext>"), encryptJson/decryptJson helpers
 - `src/lib/auth.ts` — bcrypt password hashing (cost 12), JWT HS256 sign/verify (userId, workspaceId, role only)
 - `src/lib/db.ts` — Prisma client singleton
+- `src/connectors/` — Connector layer (Prompt #9):
+  - `errors.ts` — ConnectorError, AuthError, PermissionError, NotFoundError, RateLimitError, TransientError, ValidationError, ConflictError (stable codes, safe messages)
+  - `types.ts` — Connector interface, SiteConfig, ConnectorCredentials
+  - `base.ts` — BaseConnector abstract class: request helper (timeout, retries with exp backoff + jitter, Retry-After, token-bucket rate limiter, concurrency limiter, request logging with redaction, max response size), error mapping (401->AuthError, 403->PermissionError, 404->NotFoundError, 429->RateLimitError, 5xx/network->TransientError, other 4xx->ValidationError), assertWritable allow-list enforcement, doUpdateItem pattern, dry-run flag
+  - `registry.ts` — ConnectorRegistry with registration map, unknown platform rejection
+- `packages/shared/` — Shared types and zod schemas: NormalizedItem, WritableField, ItemPatch, Capabilities, ItemRef, SeoAdapter, DryRunResult
 - `prisma/schema.prisma` — Full data model (10 models, 5 enums)
 - `prisma/migrations/20261218165412_init/` — Initial migration (applied)
 - `prisma/seed.ts` — Idempotent seed (creates workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD)
 - `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
-- `vitest.config.ts` + tests — 21 tests pass (crypto 10, env 5, health 1, auth 5)
+- `vitest.config.ts` + tests — 50 tests pass (excluding health test which needs a live DB)
 - npm scripts: dev, build, start, typecheck, lint, test, db:migrate, db:generate, db:seed, db:studio
 
 Feasibility scripts remain untouched and independent in `apps/api/scripts/`.
 
 ## Last completed prompt
 
-Prompt #8: crypto and auth
+Prompt #9: connector interfaces
 
 ## Next prompt to run
 
-Prompt #9: (TBD by user — connectors, AI, publishing, dashboard, etc.)
+Prompt #10: WooCommerce connector (BLOCKED until row 6 is DONE)
+
+Prompt #10 needs:
+- Row 6 (Prompt #6 re-run: alt-text write test) to be DONE — currently blocked by WordPress Application Password / LiteSpeed caching investigation
+- Real WooCommerce connector implementing Connector interface using consumer key/secret basic auth
+- Product list, get, update via wc/v3 REST API
+- Rank Math SEO meta handling via wc/v3 meta_data
+- Integration with encrypted credentials from Site.encryptedCredentials
 
 ## Open problems
 
@@ -39,7 +52,7 @@ Prompt #9: (TBD by user — connectors, AI, publishing, dashboard, etc.)
 - WP application password now verified working (user ID 53, "Akash Kumar").
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
 - Empty value / deleted key behavior for Rank Math meta keys not tested.
-- WooCommerce bulk update limits for 70,000+ products (pagination, rate limits, batch endpoints).
+- WooCommerce bulk update limits for ~13,599 products (pagination, rate limits, batch endpoints).
 - Shopify auth flow untested.
 - Whether target sites expose CORS or require server-to-server calls only.
 - Rate limiting is in-memory; moves to Redis in Prompt #23.
@@ -52,7 +65,7 @@ docker compose up -d
 
 # 2. Copy env and configure
 cp apps/api/.env.example apps/api/.env
-# Edit apps/api/.env: set DATABASE_URL, REDIS_URL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY
+# Edit apps/api/.env: set DATABASE_URL, REDIS_URL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY, etc.
 
 # 3. Generate Prisma client and run migration
 cd apps/api
@@ -65,8 +78,8 @@ npm run db:seed
 # 5. Start dev server
 npm run dev
 
-# 6. Run tests
-npm test
+# 6. Run tests (skip health test which needs live DB)
+npx vitest run --exclude='src/__tests__/health.test.ts'
 
 # 7. Typecheck
 npm run typecheck
@@ -79,12 +92,7 @@ curl -X POST http://localhost:4000/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@example.com","password":"LongEnoughPass1!"}' \
   -c cookies.txt
-
-# Then use the cookie for subsequent requests:
-curl -X GET http://localhost:4000/api/auth/me \
-  -H "X-Requested-With: ssa" \
-  -b cookies.txt
 ```
 
 Typecheck: `npx tsc --noEmit -p apps/api/tsconfig.json` (passes)
-Tests: `npx vitest run` (21 tests pass)
+Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (50 tests pass)

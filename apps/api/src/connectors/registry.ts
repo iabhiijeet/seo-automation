@@ -1,0 +1,29 @@
+import type { Connector, SiteConfig, ConnectorCredentials } from "./types";
+import type { Capabilities, ItemPatch, ItemRef, NormalizedItem, DryRunResult, ImageRef } from "@siteseo/shared";
+import { NotFoundError } from "./errors";
+
+export class ConnectorRegistry {
+  private readonly connectors = new Map<string, (config: SiteConfig, credentials: ConnectorCredentials) => Connector>();
+
+  register(platform: string, factory: (config: SiteConfig, credentials: ConnectorCredentials) => Connector): void {
+    this.connectors.set(platform, factory);
+  }
+
+  build(platform: string, config: SiteConfig, credentials: ConnectorCredentials): Connector {
+    const factory = this.connectors.get(platform);
+    if (!factory) {
+      throw new Error(`Unknown or unregistered platform: "${platform}"`);
+    }
+    return factory(config, credentials);
+  }
+
+  isRegistered(platform: string): boolean {
+    return this.connectors.has(platform);
+  }
+
+  getRegisteredPlatforms(): string[] {
+    return Array.from(this.connectors.keys());
+  }
+}
+
+export const defaultRegistry = new ConnectorRegistry();
