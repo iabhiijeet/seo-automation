@@ -9,12 +9,12 @@
 | 4 | Feasibility scripts | DONE | 2026-12-18 | | 03-test-write.ts: safe WooCommerce PUT write test (all checks PASS) |
 | 5 | Feasibility scripts | DONE | 2026-12-18 | | 04-test-seo-write.ts: Rank Math SEO meta write via wc/v3 meta_data (all PASS) |
 | 6 | Feasibility scripts | IN PROGRESS | 2026-12-18 | | 05-test-alt-text.ts: media alt_text write via wp/v2/media/{id} (200 OK); description side-effect detected; public alt cached by LiteSpeed |
-| 7 | Backend foundation | IN PROGRESS | 2026-12-18 | | Express API, Prisma schema, migration, health endpoint |
-| 8 | Backend foundation | IN PROGRESS | 2026-12-18 | | Crypto, auth, JWT, RBAC, CSRF, rate limiting |
+| 7 | Backend foundation | DONE | 2026-12-18 | | Express API, Prisma schema, migration, health endpoint |
+| 8 | Backend foundation | DONE | 2026-12-18 | | Crypto, auth, JWT, RBAC, CSRF, rate limiting |
 | 9 | Connectors and import | DONE | 2026-12-18 | | Connector interfaces, BaseConnector, registry, FakeConnector, tests |
 | 10 | Connectors and import | TODO | | | |
 | 11 | Sites API | DONE | 2026-12-18 | | Site CRUD, encrypted credentials, credentialStatus, test connection, AuditLog, seed, site:test CLI |
-| 12 | Connectors and import | DONE | 2026-12-18 | | ImportService (listing/CSV import, cursor pagination, upsertItemRef), SnapshotService (fetchAndSnapshot, scrub, truncate), import/item routes, CLI scripts, tests |
+| 12 | Connectors and import | DONE | 2026-12-18 | | ImportService (listing/CSV import, cursor pagination, upsertItemRef), SnapshotService (fetchAndSnapshot, scrub, truncation marker), import/item routes, CLI scripts, tests; vitest singleFork for DB test isolation |
 | 13 | AI | TODO | | | |
 | 14 | AI | TODO | | | |
 | 15 | AI | TODO | | | |

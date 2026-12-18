@@ -10,6 +10,8 @@ export interface SnapshotResult {
   isOriginal: boolean;
   truncated: boolean;
   rawSize: number;
+  originalBytes?: number;
+  keptKeys?: string[];
   item: any;
 }
 
@@ -110,28 +112,47 @@ export class SnapshotService {
 
     const scrubbedRaw = scrubRaw(raw);
     const rawJson = JSON.stringify(scrubbedRaw);
-    const truncated = rawJson.length > MAX_RAW_SIZE;
+    const rawBytes = Buffer.byteLength(rawJson, "utf8");
+    const truncated = rawBytes > MAX_RAW_SIZE;
+
+    const normalizedJson = JSON.stringify(itemData);
+    const normalizedBytes = Buffer.byteLength(normalizedJson, "utf8");
+    if (normalizedBytes > MAX_RAW_SIZE) {
+      throw new Error(
+        `Normalized item data exceeds ${MAX_RAW_SIZE} bytes (${normalizedBytes})`
+      );
+    }
 
     let storedRaw: unknown = scrubbedRaw;
+    let keptKeys: string[] = [];
+    let originalBytes: number | undefined;
+
     if (truncated) {
-      let slice = rawJson.slice(0, MAX_RAW_SIZE);
-      const lastComma = slice.lastIndexOf(",");
-      const lastBrace = slice.lastIndexOf("}");
-      const lastBracket = slice.lastIndexOf("]");
-      const cut = Math.max(lastComma, lastBrace, lastBracket);
-      if (cut > 0) {
-        slice = slice.slice(0, cut + 1);
-        if (slice.endsWith(",")) {
-          slice = slice.slice(0, -1) + "}";
+      const rawObj = scrubbedRaw as Record<string, unknown>;
+      const keys = Object.keys(rawObj);
+      keptKeys = [];
+      let currentData: Record<string, unknown> = {};
+      let currentSize = 2; // "{}"
+
+      for (const key of keys) {
+        const valueJson = JSON.stringify(rawObj[key]);
+        const keyJson = JSON.stringify(key);
+        const separator = keptKeys.length > 0 ? 1 : 0;
+        const estimatedSize = currentSize + separator + keyJson.length + 1 + valueJson.length;
+        if (estimatedSize <= MAX_RAW_SIZE) {
+          currentData[key] = rawObj[key];
+          keptKeys.push(key);
+          currentSize = estimatedSize;
         }
-      } else {
-        slice = "{}";
       }
-      try {
-        storedRaw = JSON.parse(slice);
-      } catch {
-        storedRaw = {};
-      }
+
+      storedRaw = {
+        _truncated: true,
+        originalBytes: rawBytes,
+        keptKeys,
+        data: currentData,
+      };
+      originalBytes = rawBytes;
     }
 
     const existingOriginal = await prisma.snapshot.findFirst({
@@ -172,7 +193,9 @@ export class SnapshotService {
       snapshotId: snapshot.id,
       isOriginal,
       truncated,
-      rawSize: rawJson.length,
+      rawSize: rawBytes,
+      originalBytes,
+      keptKeys,
       item: await prisma.item.findUnique({ where: { id: this.itemId } }),
     };
   }

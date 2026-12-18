@@ -346,7 +346,7 @@ describe("Import and Snapshots", () => {
       });
 
       const items = new Map<string, NormalizedItem>();
-      for (let i = 1; i <= 20; i++) {
+      for (let i = 1; i <= 150; i++) {
         items.set(`ext-${i}`, makeItem(`ext-${i}`, `Product ${i}`));
       }
 
@@ -357,16 +357,67 @@ describe("Import and Snapshots", () => {
       );
       const service = new ImportService(site.id, site, connector, {});
 
-      // Cancel after first page
+      // Cancel before starting - loop never runs, cursor stays null
       service.cancel();
-      const result = await service.importFromListing({ limit: 100 });
+      const result = await service.importFromListing({ limit: 1000 });
 
       expect(result.status).toBe("CANCELLED");
-      expect(result.cursor).toBe("10"); // First page cursor
+      expect(result.cursor).toBeNull();
 
       const run = await prisma.importRun.findUnique({ where: { id: result.importRunId } });
       expect(run!.status).toBe("CANCELLED");
-      expect(run!.cursor).toBe("10");
+      expect(run!.cursor).toBeNull();
+    });
+
+    it("cursor mid-page limit does not skip or repeat items on resume", async () => {
+      const app = await createAppWithFakeConnector();
+      await createAuthenticatedUser();
+
+      const { createApp: createAppFresh } = await import("../app.js");
+      const freshApp = createAppFresh();
+      const { defaultRegistry: reg } = await import("../connectors/registry.js");
+      reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
+        return new FakeConnector(config, credentials);
+      });
+
+      const { ImportService } = await import("../services/import.js");
+
+      const workspace = await prisma.workspace.create({ data: { name: "WS" } });
+      const site = await prisma.site.create({
+        data: { workspaceId: workspace.id, name: "Test Site", baseUrl: "https://example.com", platform: "WOOCOMMERCE" },
+      });
+
+      const items = new Map<string, NormalizedItem>();
+      for (let i = 1; i <= 150; i++) {
+        items.set(`ext-${i}`, makeItem(`ext-${i}`, `Product ${i}`));
+      }
+
+      const connector = new FakeConnector(
+        { id: site.id, baseUrl: site.baseUrl, rateLimitPerMin: 30, concurrency: 2 },
+        {},
+        { items }
+      );
+      const service = new ImportService(site.id, site, connector, {});
+
+      // First import with limit=10 (stops mid-page, before nextCursor=100)
+      const result1 = await service.importFromListing({ limit: 10 });
+      expect(result1.imported).toBe(10);
+      expect(result1.cursor).toBe("10"); // Items processed, not connector's nextCursor
+
+      // Leave the run in RUNNING state to simulate an interrupted import
+      await prisma.importRun.update({
+        where: { id: result1.importRunId },
+        data: { status: "RUNNING" },
+      });
+
+      // Resume - should continue from cursor="10", not skip items 10-99
+      const result2 = await service.importFromListing({ resume: true, limit: 10 });
+      expect(result2.imported).toBe(10); // items 11-20
+      expect(result2.cursor).toBe("20");
+
+      // Verify exactly 20 items exist (no skips, no repeats)
+      const count = await prisma.item.count({ where: { siteId: site.id } });
+      expect(count).toBe(20);
     });
 
     it("marks FAILED with cursor kept when connector throws", async () => {
@@ -952,6 +1003,234 @@ describe("Import and Snapshots", () => {
       expect(result.truncated).toBe(true);
       expect(result.rawSize).toBeGreaterThan(256 * 1024);
     });
+
+    it("scrubs secret-like keys: consumerKey, consumerSecret, wpAppPassword, nested, arrays", async () => {
+      const app = await createAppWithFakeConnector();
+      await createAuthenticatedUser();
+
+      const { SnapshotService } = await import("../services/snapshot.js");
+
+      const workspace = await prisma.workspace.create({ data: { name: "WS" } });
+      const site = await prisma.site.create({
+        data: { workspaceId: workspace.id, name: "Test Site", baseUrl: "https://example.com", platform: "WOOCOMMERCE", encryptedCredentials: null },
+      });
+
+      const item = await prisma.item.create({
+        data: {
+          siteId: site.id,
+          externalId: "ext-1",
+          contentType: "product",
+          title: "Original",
+          slug: "original",
+          url: "https://example.com/original",
+          imageUrl: "",
+          status: "PENDING",
+        },
+      });
+
+      const items = new Map<string, NormalizedItem>();
+      items.set("ext-1", makeItem("ext-1", "Fetched Title"));
+
+      class DeepSecretConnector extends FakeConnector {
+        protected async doGetItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }> {
+          const item = this.items.get(externalId);
+          if (!item) throw new Error("Not found");
+          return {
+            item,
+            raw: {
+              consumerKey: "ck_secret_12345",
+              consumerSecret: "cs_secret_67890",
+              wpAppPassword: "lzSt V6Ii N8yE r67B okEn yhgk",
+              nested: {
+                secret_key: "should_be_redacted",
+                api_token: "tok_12345",
+                safe: "visible",
+              },
+              items: [
+                { id: 1, access_token: "at_secret", name: "safe item" },
+                { id: 2, password: "pw_secret", title: "also safe" },
+              ],
+              regularField: "visible too",
+            },
+          };
+        }
+      }
+
+      const connector = new DeepSecretConnector(
+        { id: site.id, baseUrl: site.baseUrl, rateLimitPerMin: 30, concurrency: 2 },
+        {},
+        { items }
+      );
+      const service = new SnapshotService(item.id, item, site, connector, {});
+
+      await service.fetchAndSnapshot();
+
+      const snapshot = await prisma.snapshot.findFirst({ where: { itemId: item.id } });
+      const rawJson = JSON.stringify(snapshot!.raw);
+      expect(rawJson).not.toContain("ck_secret_12345");
+      expect(rawJson).not.toContain("cs_secret_67890");
+      expect(rawJson).not.toContain("lzSt V6Ii");
+      expect(rawJson).not.toContain("should_be_redacted");
+      expect(rawJson).not.toContain("tok_12345");
+      expect(rawJson).not.toContain("at_secret");
+      expect(rawJson).not.toContain("pw_secret");
+      expect(rawJson).toContain("[REDACTED]");
+      expect(rawJson).toContain("visible");
+      expect(rawJson).toContain("regularField");
+    });
+
+    it("truncated raw JSON is always valid JSON", async () => {
+      const app = await createAppWithFakeConnector();
+      await createAuthenticatedUser();
+
+      const { SnapshotService } = await import("../services/snapshot.js");
+
+      const workspace = await prisma.workspace.create({ data: { name: "WS" } });
+      const site = await prisma.site.create({
+        data: { workspaceId: workspace.id, name: "Test Site", baseUrl: "https://example.com", platform: "WOOCOMMERCE", encryptedCredentials: null },
+      });
+
+      const item = await prisma.item.create({
+        data: {
+          siteId: site.id,
+          externalId: "ext-1",
+          contentType: "product",
+          title: "Original",
+          slug: "original",
+          url: "https://example.com/original",
+          imageUrl: "",
+          status: "PENDING",
+        },
+      });
+
+      const items = new Map<string, NormalizedItem>();
+      items.set("ext-1", makeItem("ext-1", "Fetched Title"));
+
+      class LargeRawConnector extends FakeConnector {
+        protected async doGetItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }> {
+          const item = this.items.get(externalId);
+          if (!item) throw new Error("Not found");
+          const largeData: Record<string, string> = {};
+          for (let i = 0; i < 5000; i++) {
+            largeData[`field_${i}`] = "x".repeat(100);
+          }
+          return { item, raw: largeData };
+        }
+      }
+
+      const connector = new LargeRawConnector(
+        { id: site.id, baseUrl: site.baseUrl, rateLimitPerMin: 30, concurrency: 2 },
+        {},
+        { items }
+      );
+      const service = new SnapshotService(item.id, item, site, connector, {});
+
+      const result = await service.fetchAndSnapshot();
+      expect(result.truncated).toBe(true);
+
+      const snapshot = await prisma.snapshot.findFirst({ where: { itemId: item.id } });
+      // Stored JSON must always be valid
+      const parsed = JSON.parse(JSON.stringify(snapshot!.raw));
+      expect(parsed._truncated).toBe(true);
+      expect(typeof parsed.originalBytes).toBe("number");
+      expect(parsed.originalBytes).toBeGreaterThan(256 * 1024);
+      expect(Array.isArray(parsed.keptKeys)).toBe(true);
+      expect(parsed.keptKeys.length).toBeGreaterThan(0);
+      expect(typeof parsed.data).toBe("object");
+      expect(parsed.data).not.toBeNull();
+      expect(result.keptKeys).toEqual(parsed.keptKeys);
+      expect(result.originalBytes).toBe(parsed.originalBytes);
+    });
+
+    it("small raw payloads are stored unchanged", async () => {
+      const app = await createAppWithFakeConnector();
+      await createAuthenticatedUser();
+
+      const { SnapshotService } = await import("../services/snapshot.js");
+
+      const workspace = await prisma.workspace.create({ data: { name: "WS" } });
+      const site = await prisma.site.create({
+        data: { workspaceId: workspace.id, name: "Test Site", baseUrl: "https://example.com", platform: "WOOCOMMERCE", encryptedCredentials: null },
+      });
+
+      const item = await prisma.item.create({
+        data: {
+          siteId: site.id,
+          externalId: "ext-1",
+          contentType: "product",
+          title: "Original",
+          slug: "original",
+          url: "https://example.com/original",
+          imageUrl: "",
+          status: "PENDING",
+        },
+      });
+
+      const items = new Map<string, NormalizedItem>();
+      items.set("ext-1", makeItem("ext-1", "Fetched Title"));
+
+      const connector = new FakeConnector(
+        { id: site.id, baseUrl: site.baseUrl, rateLimitPerMin: 30, concurrency: 2 },
+        {},
+        { items }
+      );
+      const service = new SnapshotService(item.id, item, site, connector, {});
+
+      const result = await service.fetchAndSnapshot();
+      expect(result.truncated).toBe(false);
+      expect(result.originalBytes).toBeUndefined();
+
+      const snapshot = await prisma.snapshot.findFirst({ where: { itemId: item.id } });
+      expect(snapshot!.raw).toEqual({ externalId: "ext-1", source: "fake" });
+    });
+
+    it("normalized data exceeding limit throws clear error", async () => {
+      const app = await createAppWithFakeConnector();
+      await createAuthenticatedUser();
+
+      const { SnapshotService } = await import("../services/snapshot.js");
+
+      const workspace = await prisma.workspace.create({ data: { name: "WS" } });
+      const site = await prisma.site.create({
+        data: { workspaceId: workspace.id, name: "Test Site", baseUrl: "https://example.com", platform: "WOOCOMMERCE", encryptedCredentials: null },
+      });
+
+      const item = await prisma.item.create({
+        data: {
+          siteId: site.id,
+          externalId: "ext-1",
+          contentType: "product",
+          title: "Original",
+          slug: "original",
+          url: "https://example.com/original",
+          imageUrl: "",
+          status: "PENDING",
+        },
+      });
+
+      const items = new Map<string, NormalizedItem>();
+      items.set("ext-1", makeItem("ext-1", "Fetched Title"));
+
+      class HugeNormalizedConnector extends FakeConnector {
+        protected async doGetItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }> {
+          const item = this.items.get(externalId);
+          if (!item) throw new Error("Not found");
+          return {
+            item: { ...item, descriptionHtml: "x".repeat(300 * 1024) },
+            raw: { small: "data" },
+          };
+        }
+      }
+
+      const connector = new HugeNormalizedConnector(
+        { id: site.id, baseUrl: site.baseUrl, rateLimitPerMin: 30, concurrency: 2 },
+        {},
+        { items }
+      );
+      const service = new SnapshotService(item.id, item, site, connector, {});
+
+      await expect(service.fetchAndSnapshot()).rejects.toThrow(/exceeds/);
+    });
   });
 
   describe("Routes - GET /api/items", () => {
@@ -1211,7 +1490,7 @@ describe("Import and Snapshots", () => {
     it("returns 404 when no snapshot exists", async () => {
       const item2 = await prisma.item.create({
         data: {
-          siteId: (await request(app).post("/api/sites").send(makeSiteInput()).set("Cookie", cookie).set("X-Requested-With", "ssa")).body.id,
+          siteId: (await request(app).post("/api/sites").send(makeSiteInput({ baseUrl: "https://example-other.com" })).set("Cookie", cookie).set("X-Requested-With", "ssa")).body.id,
           externalId: "ext-2",
           contentType: "product",
           title: "No Snapshot",

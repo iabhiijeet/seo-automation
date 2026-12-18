@@ -223,7 +223,7 @@ export class ImportService {
           if (result.created) imported++; else updated++;
         }
 
-        if (limit !== undefined && processed >= limit && !connectorNextCursor) {
+        if (limit !== undefined && processed >= limit) {
           cursor = String(pageStart + processed);
         }
 

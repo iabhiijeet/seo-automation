@@ -17,7 +17,7 @@ Backend foundation with crypto, auth, connector interfaces, sites API, and impor
 - `src/routes/import.ts` — GET/POST /api/items, GET/POST /api/items/:id, GET /api/items/:id/snapshot, POST /api/items/:id/fetch, POST /api/sites/:id/import/listing, GET /api/sites/:id/import/runs, GET /api/sites/:id/counts. (BUILT — Prompt #12)
 - `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
-- `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, oversized raw truncation). (BUILT — Prompt #12)
+- `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, raw truncation marker {_truncated, originalBytes, keptKeys, data}, normalized never truncated). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
 - `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads ("v1:<keyId>:<iv>:<tag>:<ciphertext>"), encryptJson/decryptJson helpers
 - `src/lib/auth.ts` — bcrypt password hashing (cost 12), JWT HS256 sign/verify (userId, workspaceId, role only)
@@ -38,7 +38,7 @@ Backend foundation with crypto, auth, connector interfaces, sites API, and impor
 - `apps/api/scripts/import-csv.ts` — CLI: import items from a CSV file
 - `apps/api/scripts/site-counts.ts` — CLI: show item counts by status for a site
 - `apps/api/scripts/snapshot-fetch.ts` — CLI: fetch and snapshot a single item
-- `vitest.config.ts` + tests — ~100 tests pass (excluding health test which needs a live DB; some pre-existing failures in sites/auth test files)
+- `vitest.config.ts` + tests — 123 tests pass, 1 skipped (live WooCommerce test, needs LIVE_WOO_TEST=1); vitest singleFork mode serializes DB-backed tests for isolation
 - npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio
 
 Feasibility scripts remain untouched and independent in `apps/api/scripts/`.
@@ -68,7 +68,6 @@ Prompt #10 needs:
 - Shopify auth flow untested.
 - Whether target sites expose CORS or require server-to-server calls only.
 - Rate limiting is in-memory; moves to Redis in Prompt #23.
-- Import test failures: importFromListing cursor (partially fixed; CANCELLED test expects cursor="10" with limit=100 but LISTING_PAGE_SIZE=100 returns all items in one page), route 404 snapshot test (inline await with duplicate baseUrl violates unique constraint), upsertItemRef create/update (pre-existing Prisma client disconnect issue in test suite)
 
 ## How to run the project
 
@@ -132,4 +131,4 @@ curl -X POST http://localhost:4000/api/items/<itemId>/fetch \
 ```
 
 Typecheck: `npx tsc --noEmit -p apps/api/tsconfig.json` (passes)
-Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (~100 tests pass, some pre-existing failures)
+Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (123 passed, 1 skipped)
