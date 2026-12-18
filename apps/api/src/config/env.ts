@@ -28,6 +28,15 @@ const envSchema = z.object({
   ),
   COOKIE_SECURE: z.string().default("true").transform((val) => val === "true"),
   JWT_EXPIRES_IN: z.string().default("12h"),
+  LLM_PROVIDER: z
+    .enum(["openai", "openrouter", "groq", "ollama", "anthropic", "gemini", "mock"])
+    .default("mock"),
+  LLM_MODEL: z.string().default("mock-model"),
+  LLM_API_KEY: z.string().optional(),
+  LLM_BASE_URL: z.string().url("LLM_BASE_URL must be a valid URL").optional(),
+  LLM_TIMEOUT_MS: z.string().default("30000").transform(Number),
+  LLM_MAX_RETRIES: z.string().default("3").transform(Number),
+  LLM_MAX_CONCURRENCY: z.string().default("2").transform(Number),
 });
 
 type Env = z.infer<typeof envSchema>;

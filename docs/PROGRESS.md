@@ -15,7 +15,7 @@
 | 10 | Connectors and import | TODO | | | |
 | 11 | Sites API | DONE | 2026-12-18 | | Site CRUD, encrypted credentials, credentialStatus, test connection, AuditLog, seed, site:test CLI |
 | 12 | Connectors and import | DONE | 2026-12-18 | | ImportService (listing/CSV import, cursor pagination, upsertItemRef), SnapshotService (fetchAndSnapshot, scrub, truncation marker), import/item routes, CLI scripts, tests; vitest singleFork for DB test isolation |
-| 13 | AI | TODO | | | |
+| 13 | AI | DONE | 2026-12-18 | | LLM provider abstraction: LLMProvider interface, OpenAI-compatible/Anthropic/Gemini/Mock providers, withResilience wrapper (retry, concurrency, timeout, JSON validation), LlmCall model + migration, zod-validated config, tests |
 | 14 | AI | TODO | | | |
 | 15 | AI | TODO | | | |
 | 16 | Publishing | TODO | | | |

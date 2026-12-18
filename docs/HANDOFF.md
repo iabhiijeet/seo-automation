@@ -2,11 +2,11 @@
 
 ## Current state
 
-Backend foundation with crypto, auth, connector interfaces, sites API, and import/snapshots built (Prompts #8, #9, #11, #12). Express + TypeScript app with:
+Backend foundation with crypto, auth, connector interfaces, sites API, import/snapshots, and LLM provider abstraction built (Prompts #8, #9, #11, #12, #13). Express + TypeScript app with:
 
 - `src/app.ts` — Express app: helmet, CORS (disabled by default), pino-http logging, JSON body limit (1MB), request-id middleware, cookie-parser, CSRF protection, auth middleware, routes, 404 handler, centralized error handler
 - `src/server.ts` — Starts server, fail-fast env validation, uncaught exception/unhandled rejection handlers
-- `src/config/env.ts` — Zod validation: NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY, COOKIE_SECURE, JWT_EXPIRES_IN
+- `src/config/env.ts` — Zod validation: NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY, COOKIE_SECURE, JWT_EXPIRES_IN, LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BASE_URL, LLM_TIMEOUT_MS, LLM_MAX_RETRIES, LLM_MAX_CONCURRENCY
 - `src/logger.ts` — Pino with redaction list (authorization, cookies, passwords, keys, secrets, masterKey, jwtSecret)
 - `src/middleware/requestId.ts` — x-request-id middleware
 - `src/middleware/errorHandler.ts` — Error handler + 404 handler
@@ -19,6 +19,15 @@ Backend foundation with crypto, auth, connector interfaces, sites API, and impor
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, raw truncation marker {_truncated, originalBytes, keptKeys, data}, normalized never truncated). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
+- `src/services/llm/` — LLM provider abstraction (BUILT — Prompt #13):
+  - `types.ts` — LLMProvider interface, LLMRequest, LLMResponse, LLMProviderConfig types
+  - `errors.ts` — LLMError with retryable flag, classifyHttpError helper
+  - `providers/openai-compatible.ts` — Works with OpenAI, OpenRouter, Groq, Ollama via baseUrl/apiKey/model
+  - `providers/anthropic.ts` — Thin fetch-based adapter
+  - `providers/gemini.ts` — Thin fetch-based adapter
+  - `providers/mock.ts` — Deterministic, scriptable MockProvider for tests
+  - `resilience.ts` — withResilience wrapper: retryable-error classification, exponential backoff + jitter, concurrency limiter, AbortController timeout, JSON schema validation with one repair retry, markdown fence stripping, LlmCall logging
+  - `index.ts` — createProvider() factory + getDefaultProvider()
 - `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads ("v1:<keyId>:<iv>:<tag>:<ciphertext>"), encryptJson/decryptJson helpers
 - `src/lib/auth.ts` — bcrypt password hashing (cost 12), JWT HS256 sign/verify (userId, workspaceId, role only)
 - `src/lib/db.ts` — Prisma client singleton
@@ -28,9 +37,11 @@ Backend foundation with crypto, auth, connector interfaces, sites API, and impor
   - `base.ts` — BaseConnector abstract class: request helper (timeout, retries with exp backoff + jitter, Retry-After, token-bucket rate limiter, concurrency limiter, request logging with redaction, max response size), error mapping (401->AuthError, 403->PermissionError, 404->NotFoundError, 429->RateLimitError, 5xx/network->TransientError, other 4xx->ValidationError), assertWritable allow-list enforcement, doUpdateItem pattern, dry-run flag
   - `registry.ts` — ConnectorRegistry with registration map, unknown platform rejection
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform (WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC). (BUILT — Prompt #9 and #11)
-- `prisma/schema.prisma` — Full data model with `@@unique([workspaceId, baseUrl])` on Site, ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]). (see DATA_MODEL.md)
+- `prisma/schema.prisma` — Full data model with `@@unique([workspaceId, baseUrl])` on Site, ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 - `prisma/migrations/20261218165412_init/` — Initial migration (applied)
+- `prisma/migrations/20261218175600_site_unique_baseurl/` — Site unique baseUrl fix (applied)
 - `prisma/migrations/20261218180000_import_run_and_snapshot_index/` — ImportRun model + Snapshot index migration (applied)
+- `prisma/migrations/20261218190000_llm_call/` — LlmCall model migration (applied)
 - `prisma/seed.ts` — Idempotent seed (creates workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD; seeds WooCommerce site from env vars)
 - `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
 - `apps/api/src/site-test.ts` — CLI script: `npm run site:test -- --from-env` or `npm run site:test -- <siteId>`
@@ -38,29 +49,24 @@ Backend foundation with crypto, auth, connector interfaces, sites API, and impor
 - `apps/api/scripts/import-csv.ts` — CLI: import items from a CSV file
 - `apps/api/scripts/site-counts.ts` — CLI: show item counts by status for a site
 - `apps/api/scripts/snapshot-fetch.ts` — CLI: fetch and snapshot a single item
-- `vitest.config.ts` + tests — 123 tests pass, 1 skipped (live WooCommerce test, needs LIVE_WOO_TEST=1); vitest singleFork mode serializes DB-backed tests for isolation
+- `vitest.config.ts` + tests — 135 tests pass, 2 skipped (live WooCommerce test needs LIVE_WOO_TEST=1; live LLM smoke test needs LLM_LIVE_TEST=1); vitest singleFork mode serializes DB-backed tests for isolation
 - npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio
 
 Feasibility scripts remain untouched and independent in `apps/api/scripts/`.
 
 ## Last completed prompt
 
-Prompt #12: Import and Snapshots
+Prompt #13: LLM Provider Abstraction
 
 ## Next prompt to run
 
-Prompt #10: WooCommerce connector (BLOCKED until row 6 is DONE)
+Prompt #14: AI (next in sequence per PROGRESS.md)
 
-Prompt #10 needs:
-- Row 6 (Prompt #6 re-run: alt-text write test) to be DONE — currently blocked by WordPress Application Password / LiteSpeed caching investigation
-- Real WooCommerce connector implementing Connector interface using consumer key/secret basic auth
-- Product list, get, update via wc/v3 REST API
-- Rank Math SEO meta handling via wc/v3 meta_data
-- Integration with encrypted credentials from Site.encryptedCredentials
+Prompt #14 will build on the LLM abstraction — likely prompt templates, content generation, or SEO-specific LLM usage. No schema or connector changes needed.
 
 ## Open problems
 
-- Prompt #6 re-run: alt-text write test executed successfully with correct WP app password (`lzSt V6Ii N8yE r67B okEn yhgk`). Media write via `POST /wp/v2/media/{id}` returns 200. `description` side-effect detected (WordPress auto-updates from alt/title). Public page alt not visible due to LiteSpeed caching. Row 6 stays IN PROGRESS per instructions.
+- Prompt #6 re-run: alt-text write test executed successfully with correct WP app password (`lzSt V6Ii r67B okEn yhgk`). Media write via `POST /wp/v2/media/{id}` returns 200. `description` side-effect detected (WordPress auto-updates from alt/title). Public page alt not visible due to LiteSpeed caching. Row 6 stays IN PROGRESS per instructions.
 - WP application password now verified working (user ID 53, "Akash Kumar").
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
 - Empty value / deleted key behavior for Rank Math meta keys not tested.
@@ -131,4 +137,4 @@ curl -X POST http://localhost:4000/api/items/<itemId>/fetch \
 ```
 
 Typecheck: `npx tsc --noEmit -p apps/api/tsconfig.json` (passes)
-Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (123 passed, 1 skipped)
+Tests: `npx vitest run --exclude='src/__tests__/health.test.ts'` (135 passed, 2 skipped)

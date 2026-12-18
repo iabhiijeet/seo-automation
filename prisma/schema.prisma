@@ -258,6 +258,21 @@ model PublishingLog {
   @@map("publishing_logs")
 }
 
+model LlmCall {
+  id        String   @id @default(cuid())
+  provider  String
+  model     String
+  purpose   String
+  inputTokens Int
+  outputTokens Int
+  latencyMs   Int
+  success     Boolean
+  errorCode   String?
+  createdAt DateTime @default(now())
+
+  @@map("llm_calls")
+}
+
 model AuditLog {
   id        String   @id @default(cuid())
   workspaceId String?
