@@ -1,0 +1,246 @@
+// Prisma schema for SiteSEO Automator
+// Multi-tenant: Workspace > User, Site
+// Site connects to a platform via Connector
+// Items reference external records, with Snapshots before overwrite
+// GeneratedContent goes through human approval before Publishing
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Platform {
+  WOOCOMMERCE
+  WORDPRESS
+  SHOPIFY
+  GENERIC
+}
+
+enum SeoPlugin {
+  RANKMATH
+  YOAST
+  NATIVE
+  NONE
+}
+
+enum SiteStatus {
+  ACTIVE
+  PAUSED
+  ERROR
+}
+
+enum ItemStatus {
+  PENDING
+  FETCHING
+  GENERATING
+  VALIDATING
+  AWAITING_APPROVAL
+  APPROVED
+  PUBLISHING
+  PUBLISHED
+  FAILED
+}
+
+enum GeneratedContentStatus {
+  DRAFT
+  VALID
+  INVALID
+  APPROVED
+  REJECTED
+  PUBLISHED
+}
+
+model Workspace {
+  id        String   @id @default(cuid())
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users    User[]
+  sites    Site[]
+  auditLogs AuditLog[]
+
+  @@map("workspaces")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  workspaceId String
+  email     String   @unique
+  passwordHash String
+  role      String   @default("member")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  generatedContent GeneratedContent[]
+  publishingLogs PublishingLog[]
+  auditLogs   AuditLog[]
+
+  @@map("users")
+}
+
+model Site {
+  id                 String      @id @default(cuid())
+  workspaceId        String
+  name               String
+  baseUrl            String
+  platform           Platform
+  encryptedCredentials String?
+  seoPlugin          SeoPlugin   @default(NONE)
+  rateLimitPerMin    Int         @default(30)
+  concurrency        Int         @default(2)
+  brandVoice         String?
+  status             SiteStatus  @default(ACTIVE)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  items          Item[]
+  promptTemplates PromptTemplate[]
+  auditLogs      AuditLog[]
+
+  @@map("sites")
+}
+
+model Item {
+  id                 String      @id @default(cuid())
+  siteId             String
+  externalId         String
+  contentType        String
+  url                String?
+  slug               String?
+  title              String?
+  imageUrl           String?
+  status             ItemStatus  @default(PENDING)
+  lastError          String?
+  lastProcessedAt    DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  site          Site   @relation(fields: [siteId], references: [id], onDelete: Restrict)
+  snapshots     Snapshot[]
+  generatedContent GeneratedContent[]
+  publishingLogs PublishingLog[]
+
+  @@unique([siteId, externalId, contentType])
+  @@index([siteId, status])
+  @@index([siteId, slug])
+  @@index([siteId, updatedAt])
+  @@map("items")
+}
+
+model Snapshot {
+  id        String   @id @default(cuid())
+  itemId    String
+  normalized Json
+  raw       Json
+  capturedAt DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  item    Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("snapshots")
+}
+
+model ContentType {
+  key     String   @id
+  name    String
+  fields  Json
+  limits  Json?
+  rules   Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  promptTemplates PromptTemplate[]
+
+  @@map("content_types")
+}
+
+model PromptTemplate {
+  id             String   @id @default(cuid())
+  siteId         String?
+  contentTypeKey String
+  version        Int
+  body           String
+  active         Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  site        Site?     @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  contentType ContentType @relation(fields: [contentTypeKey], references: [key], onDelete: Cascade)
+
+  @@unique([siteId, contentTypeKey, version])
+  @@map("prompt_templates")
+}
+
+model GeneratedContent {
+  id             String                   @id @default(cuid())
+  itemId         String
+  version        Int
+  fields         Json
+  provider       String
+  model          String
+  promptVersion  Int
+  tokensIn       Int?
+  tokensOut      Int?
+  issues         Json?
+  status         GeneratedContentStatus @default(DRAFT)
+  createdAt      DateTime                 @default(now())
+  updatedAt      DateTime                 @updatedAt
+
+  item         Item              @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user         User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  publishingLogs PublishingLog[]
+
+  userId String?
+
+  @@unique([itemId, version])
+  @@map("generated_content")
+}
+
+model PublishingLog {
+  id               String   @id @default(cuid())
+  itemId           String
+  generatedContentId String?
+  action           String
+  requestSummary   Json?
+  responseStatus   Int?
+  error            String?
+  verified         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+
+  item         Item         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  generatedContent GeneratedContent? @relation(fields: [generatedContentId], references: [id], onDelete: SetNull)
+  user         User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  userId String?
+
+  @@map("publishing_logs")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  workspaceId String?
+  userId    String?
+  action    String
+  entityType String
+  entityId  String
+  details   Json?
+  createdAt DateTime @default(now())
+
+  workspace Workspace? @relation(fields: [workspaceId], references: [id], onDelete: SetNull)
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  site      Site?    @relation(fields: [siteId], references: [id], onDelete: SetNull)
+
+  siteId String?
+
+  @@map("audit_logs")
+}

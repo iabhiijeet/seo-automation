@@ -1,3 +1,226 @@
 # DATA MODEL
 
-Nothing built yet.
+SiteSEO Automator data model implemented in Prisma with PostgreSQL. Every model has `createdAt`/`updatedAt` and uses `cuid` IDs.
+
+## Models
+
+### Workspace
+Top-level tenant. Contains Users and Sites.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| name | String | |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: users (User[]), sites (Site[]), auditLogs (AuditLog[])
+
+### User
+Belongs to a Workspace. Can create GeneratedContent, PublishingLog, AuditLog.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| workspaceId | String | FK to Workspace |
+| email | String @unique | |
+| passwordHash | String | |
+| role | String @default("member") | |
+| isActive | Boolean @default(true) | |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: workspace (Workspace), generatedContent (GeneratedContent[]), publishingLogs (PublishingLog[]), auditLogs (AuditLog[])
+OnDelete: workspace → Cascade
+
+### Site
+Belongs to a Workspace. Represents a connected external website.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| workspaceId | String | FK to Workspace |
+| name | String | |
+| baseUrl | String | |
+| platform | Platform enum | WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC |
+| encryptedCredentials | String? | AES-256-GCM encrypted, nullable |
+| seoPlugin | SeoPlugin @default(NONE) | RANKMATH, YOAST, NATIVE, NONE |
+| rateLimitPerMin | Int @default(30) | |
+| concurrency | Int @default(2) | |
+| brandVoice | String? | |
+| status | SiteStatus @default(ACTIVE) | ACTIVE, PAUSED, ERROR |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: workspace (Workspace), items (Item[]), promptTemplates (PromptTemplate[]), auditLogs (AuditLog[])
+OnDelete: workspace → Cascade
+
+### Item
+Reference to an external record on a Site. One per (siteId, externalId, contentType).
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| siteId | String | FK to Site |
+| externalId | String | External system's ID |
+| contentType | String | e.g. "product", "post", "page" |
+| url | String? | |
+| slug | String? | |
+| title | String? | |
+| imageUrl | String? | |
+| status | ItemStatus | PENDING, FETCHING, GENERATING, VALIDATING, AWAITING_APPROVAL, APPROVED, PUBLISHING, PUBLISHED, FAILED |
+| lastError | String? | |
+| lastProcessedAt | DateTime? | |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: site (Site), snapshots (Snapshot[]), generatedContent (GeneratedContent[]), publishingLogs (PublishingLog[])
+Constraints: @@unique([siteId, externalId, contentType]), @@index([siteId, status]), @@index([siteId, slug]), @@index([siteId, updatedAt])
+OnDelete: site → Restrict (prevents deleting a Site that has Items)
+
+### Snapshot
+Original content captured before overwrite. One per Item version.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| itemId | String | FK to Item |
+| normalized | Json | Normalized content fields |
+| raw | Json | Raw API response |
+| capturedAt | DateTime @default(now()) | |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: item (Item)
+OnDelete: item → Cascade (snapshots deleted when item deleted)
+Index: @@index([itemId])
+
+### ContentType
+Defines output fields, limits, and rules for a content type.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| key | String @id | Unique key, e.g. "product_seo" |
+| name | String | Human-readable name |
+| fields | Json | Output field definitions |
+| limits | Json? | Field limits |
+| rules | Json? | Validation rules |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: promptTemplates (PromptTemplate[])
+
+### PromptTemplate
+SEO prompt template per Site and ContentType.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| siteId | String? | FK to Site (nullable = global default) |
+| contentTypeKey | String | FK to ContentType.key |
+| version | Int | Template version |
+| body | String | Prompt text |
+| active | Boolean @default(false) | Whether this is the active template |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: site (Site?), contentType (ContentType)
+Constraints: @@unique([siteId, contentTypeKey, version])
+OnDelete: site → Cascade, contentType → Cascade
+
+### GeneratedContent
+LLM-generated SEO content awaiting review.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| itemId | String | FK to Item |
+| version | Int | Version number |
+| fields | Json | Generated field values |
+| provider | String | LLM provider name |
+| model | String | LLM model name |
+| promptVersion | Int | PromptTemplate version used |
+| tokensIn | Int? | Input tokens |
+| tokensOut | Int? | Output tokens |
+| issues | Json? | Validation issues |
+| status | GeneratedContentStatus | DRAFT, VALID, INVALID, APPROVED, REJECTED, PUBLISHED |
+| createdAt | DateTime @default(now()) | |
+| updatedAt | DateTime @updatedAt | |
+
+Relations: item (Item), user (User?), publishingLogs (PublishingLog[])
+Constraints: @@unique([itemId, version])
+OnDelete: item → Cascade, user → SetNull
+
+### PublishingLog
+Records of publish attempts and results.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| itemId | String | FK to Item |
+| generatedContentId | String? | FK to GeneratedContent |
+| action | String | e.g. "publish", "unpublish", "update" |
+| requestSummary | Json? | Sanitized request summary |
+| responseStatus | Int? | HTTP status from target site |
+| error | String? | Error message if failed |
+| verified | Boolean @default(false) | Whether publish was verified |
+| createdAt | DateTime @default(now()) | |
+
+Relations: item (Item), generatedContent (GeneratedContent?), user (User?)
+OnDelete: item → Cascade, generatedContent → SetNull, user → SetNull
+
+### AuditLog
+Immutable audit trail.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| workspaceId | String? | FK to Workspace |
+| userId | String? | FK to User |
+| action | String | e.g. "site.create", "item.publish" |
+| entityType | String | e.g. "Site", "Item" |
+| entityId | String | ID of affected entity |
+| details | Json? | Additional details |
+| createdAt | DateTime @default(now()) | |
+
+Relations: workspace (Workspace?), user (User?), site (Site?)
+OnDelete: workspace → SetNull, user → SetNull, site → SetNull
+
+## Enums
+
+### Platform
+WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC
+
+### SeoPlugin
+RANKMATH, YOAST, NATIVE, NONE
+
+### SiteStatus
+ACTIVE, PAUSED, ERROR
+
+### ItemStatus
+PENDING, FETCHING, GENERATING, VALIDATING, AWAITING_APPROVAL, APPROVED, PUBLISHING, PUBLISHED, FAILED
+
+### GeneratedContentStatus
+DRAFT, VALID, INVALID, APPROVED, REJECTED, PUBLISHED
+
+## Item Lifecycle
+
+1. **Import** — Item created from external record via connector (status: PENDING)
+2. **Fetch** — Connector fetches current content (status: FETCHING)
+3. **Generate** — LLM generates SEO content (status: GENERATING)
+4. **Validate** — GeneratedContent validated (status: VALIDATING)
+5. **Approve** — Human approves content (status: AWAITING_APPROVAL → APPROVED)
+6. **Snapshot** — Original content snapshotted before overwrite
+7. **Publish** — Connector publishes content (status: PUBLISHING → PUBLISHED)
+8. **Verify** — Re-read live content; abort if changed since snapshot
+9. **Log** — PublishingLog and AuditLog entries written
+
+## Design Decisions
+
+- **References, not copies**: Item stores only references (externalId, siteId) — never copies whole catalogs.
+- **Snapshots before overwrite**: Snapshot model captures normalized + raw content before any overwrite.
+- **onDelete: Restrict** for Site → Item — prevents orphaned Items by blocking Site deletion when Items exist.
+- **onDelete: Cascade** for Item → Snapshot/GeneratedContent — child records deleted with parent Item.
+- **onDelete: SetNull** for User → GeneratedContent/PublishingLog — preserves history when user is removed.
+- **cuid IDs** — URL-safe, sortable, collision-resistant identifiers.
+- **Json fields** for flexible content (fields, limits, rules, normalized, raw, details, issues, requestSummary).

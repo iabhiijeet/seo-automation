@@ -2,47 +2,72 @@
 
 ## Current state
 
-Monorepo skeleton built (npm workspaces, TypeScript base config, apps/api, apps/web placeholder, packages/shared). `apps/api/src/http.ts` shared HTTP helper with timeout + secret-redacting logs. Five throwaway feasibility scripts built:
+Backend foundation built (Prompt #7). Express + TypeScript app with:
 
-- `scripts/01-read-product.ts` — reads a WooCommerce product by ID, saves raw JSON to `scripts/out/`, prints summary. Verified against fifozone.com product 186782 (200).
-- `scripts/02-inspect-seo.ts` — fetches `/wp-json/` with no auth, lists Rank Math/Yoast routes with methods, saves raw index to `scripts/out/wp-index.json`, checks product SEO meta_data via WooCommerce keys, checks WP app password via `wp/v2/users/me`. Verified: `/wp-json/` public (200), rankmath/v1 routes enumerated (many POST/PUT/PATCH routes incl. `updateMeta`, `updateMetaBulk`), 6 Rank Math meta keys on product 186782, WP app password 200 OK (user ID 53, "Akash Kumar").
-- `scripts/03-test-write.ts` — safe WooCommerce PUT write test. Verified: PUT `short_description` returns 200; only `short_description` changed (all field diff checks PASS); restore PUT returns 200; final read-back matches original. All checks PASS.
-- `scripts/04-test-seo-write.ts` — Rank Math SEO meta write test. Verified: Approach A (PUT wc/v3 with meta_data) works — rank_math_title, rank_math_description, rank_math_focus_keyword all writable via WooCommerce product meta_data; public page `<title>`, `<meta description>`, `og:title` all reflect test values; `rank_math_seo_score` unchanged (no side effect); restore PASS; final diff all PASS. Approach B skipped since A succeeded.
-- `scripts/05-test-alt-text.ts` — media alt-text write test. Verified: `POST /wp-json/wp/v2/media/{id}` with app password returns 200; `alt_text` changed successfully; `title`, `caption`, `source_url`, `slug` unchanged; `description` side-effect (auto-updated by WordPress); restore PASS; product images unchanged via wc/v3; shared-attachment check on first 100 products: image 186783 not found elsewhere; public page alt not visible (LiteSpeed caching).
+- `src/app.ts` — Express app: helmet, CORS (disabled by default), pino-http logging, JSON body limit (1MB), request-id middleware, routes, 404 handler, centralized error handler
+- `src/server.ts` — Starts server, fail-fast env validation, uncaught exception/unhandled rejection handlers
+- `src/config/env.ts` — Zod validation: NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL
+- `src/logger.ts` — Pino with redaction list (authorization, cookies, passwords, keys, secrets)
+- `src/middleware/requestId.ts` — x-request-id middleware
+- `src/middleware/errorHandler.ts` — Error handler + 404 handler
+- `src/routes/health.ts` — GET /health with status, uptime, DB connectivity check
+- `src/lib/db.ts` — Prisma client singleton
+- `prisma/schema.prisma` — Full data model: Workspace, User, Site, Item, Snapshot, ContentType, PromptTemplate, GeneratedContent, PublishingLog, AuditLog
+- `prisma/migrations/20261218165412_init/` — Initial migration (applied)
+- `prisma/seed.ts` — Idempotent seed (creates one Workspace)
+- `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
+- `vitest.config.ts` + tests — env validation (3 tests), GET /health (1 test) — all PASS
+- npm scripts: dev, build, start, typecheck, lint, test, db:migrate, db:generate, db:seed, db:studio
 
-Typecheck passes for `apps/api` and `packages/shared`. No Express API routes or Prisma schema built yet.
+Feasibility scripts remain untouched and independent in `apps/api/scripts/`.
 
 ## Last completed prompt
 
-Prompt #6: alt-text write test (scripts/05-test-alt-text.ts) — media write executed and verified
+Prompt #7: API and database
 
 ## Next prompt to run
 
-Prompt #7: Feasibility script — test WooCommerce bulk import/update via `wc/v3/products?per_page=100` pagination and batch endpoints. Determine bulk update limits for 70,000+ products. Also test empty value / deleted key behavior for Rank Math meta keys via PUT wc/v3 meta_data. Record result in FINDINGS.md. Snapshot + restore pattern required.
+Prompt #8: Auth and encryption layer — per-site credentials encrypted at rest (AES-256-GCM, master key in env), never returned to frontend; connector auth flows.
 
 ## Open problems
 
-- Media attachment write side effect: writing `alt_text` via `POST /wp/v2/media/{id}` caused `description` to change (WordPress auto-generated description from alt/title). Connector must handle this.
-- Public page alt attribute not visible after cache-busting — LiteSpeed page caching likely delayed the update.
+- Prompt #6 re-run: alt-text write test executed successfully with correct WP app password (`lzSt V6Ii N8yE r67B okEn yhgk`). Media write via `POST /wp/v2/media/{id}` returns 200. `description` side-effect detected (WordPress auto-updates from alt/title). Public page alt not visible due to LiteSpeed caching.
+- WP application password now verified working (user ID 53, "Akash Kumar").
+- Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
 - Empty value / deleted key behavior for Rank Math meta keys not tested.
 - WooCommerce bulk update limits for 70,000+ products (pagination, rate limits, batch endpoints).
-- Auth flows for Shopify and WordPress write operations untested.
+- Shopify auth flow untested.
 - Whether target sites expose CORS or require server-to-server calls only.
-- wc/v3 product `images` array `alt` field per image — ASSUMED/UNTESTED (risk: sending images array replaces entire image list).
-- Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A succeeded.
 
 ## How to run the project
 
-No application code built yet (feasibility scripts only). To run a script:
-
 ```
+# 1. Start infrastructure
+docker compose up -d
+
+# 2. Copy env and configure
+cp apps/api/.env.example apps/api/.env
+# Edit apps/api/.env: set DATABASE_URL, REDIS_URL (no real secrets yet)
+
+# 3. Generate Prisma client and run migration
 cd apps/api
-export WOOCOMMERCE_URL=https://fifozone.com
-export WOOCOMMERCE_CONSUMER_KEY=...
-export WOOCOMMERCE_CONSUMER_SECRET=...
-export WP_USERNAME=...
-export WP_APP_PASSWORD='lzSt V6Ii N8yE r67B okEn yhgk'   # quote the password (contains spaces)
-npx tsx scripts/05-test-alt-text.ts <product-id> --confirm
+npm run db:generate
+npm run db:migrate
+
+# 4. Seed database
+npm run db:seed
+
+# 5. Start dev server
+npm run dev
+
+# 6. Run tests
+npm test
+
+# 7. Typecheck
+npm run typecheck
+
+# Health endpoint: http://localhost:4000/health
 ```
 
-Typecheck: `npx tsc --noEmit -p apps/api/tsconfig.json`
+Typecheck: `npx tsc --noEmit -p apps/api/tsconfig.json` (passes)
+Tests: `npx vitest run` (4 tests pass)

@@ -6,23 +6,35 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Layout
 
-- `apps/api` — Node, Express, Prisma, PostgreSQL. Holds all business logic, connectors, AI integration, publishing, verification. (PLANNED)
+- `apps/api` — Node, Express, Prisma, PostgreSQL. Holds all business logic, connectors, AI integration, publishing, verification. (BUILT — foundation)
 - `apps/web` — Next.js App Router UI only. Talks only to the Express API through a typed API client. (PLANNED)
 - `packages/shared` — zod schemas, types shared between api and web. (PLANNED)
 - `apps/api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, `04-test-seo-write.ts`, and `05-test-alt-text.ts`. (BUILT)
 
-## Components
+## Components (backend)
 
-- Workspace, User, Site — multi-tenancy. (PLANNED)
+- `src/app.ts` — Express app with helmet, CORS (disabled by default), pino-http logging, JSON body limit, request-id middleware, routes, 404 handler, error handler.
+- `src/server.ts` — Starts the Express server, loads config with fail-fast validation, handles uncaught exceptions/unhandled rejections.
+- `src/config/env.ts` — Zod-based environment validation (NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL).
+- `src/logger.ts` — Pino logger with redaction list for authorization headers, cookies, passwords, keys, secrets.
+- `src/middleware/requestId.ts` — Request ID middleware (x-request-id header).
+- `src/middleware/errorHandler.ts` — Centralized error handler + 404 handler.
+- `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
+- `src/lib/db.ts` — Prisma client singleton.
+- `prisma/schema.prisma` — Full data model (see DATA_MODEL.md).
+
+## Components (planned)
+
+- Workspace, User, Site — multi-tenancy. (BUILT in schema)
 - Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (PLANNED)
 - SeoAdapter — Rank Math / Yoast / native. (PLANNED)
-- ContentType — defines output fields, limits, rules. (PLANNED)
-- Item — reference to an external record. (PLANNED)
-- Snapshot — original content before overwrite. (PLANNED)
-- GeneratedContent — LLM output awaiting review. (PLANNED)
-- PromptTemplate — per site and content type. (PLANNED)
-- PublishingLog — publish attempts and results. (PLANNED)
-- AuditLog — immutable audit trail. (PLANNED)
+- ContentType — defines output fields, limits, rules. (BUILT in schema)
+- Item — reference to an external record. (BUILT in schema)
+- Snapshot — original content before overwrite. (BUILT in schema)
+- GeneratedContent — LLM output awaiting review. (BUILT in schema)
+- PromptTemplate — per site and content type. (BUILT in schema)
+- PublishingLog — publish attempts and results. (BUILT in schema)
+- AuditLog — immutable audit trail. (BUILT in schema)
 
 ## Item lifecycle
 
@@ -45,7 +57,8 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Security
 
-- Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. (PLANNED)
+- Per-site credentials encrypted at rest (AES-256-GCM, master key in env). Never returned to frontend, never in docs or logs. (PLANNED — Prompt #8)
 - Connector write allow-list enforced in code. (PLANNED)
 - No hardcoded site or platform details outside connectors. (PLANNED)
 - Server-side pagination everywhere. (PLANNED)
+- CORS disabled by default; web app uses same-origin proxy. (BUILT)

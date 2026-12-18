@@ -7,3 +7,13 @@
 | 3 | 2026-12-18 | Credentials encrypted at rest (AES-256-GCM, master key in env) | Plaintext; vault service | Simple, meets requirement; never in docs/logs/frontend |
 | 4 | 2026-12-18 | Snapshot before overwrite; verify after publishing; abort on change | Overwrite without snapshot | Data safety for 70,000+ products |
 | 5 | 2026-12-18 | Human approval by default | Auto-publish | Safety for SEO content |
+| 6 | 2026-12-18 | onDelete: Restrict for Site → Item | Cascade | Prevents orphaned Items; blocks Site deletion when Items exist |
+| 7 | 2026-12-18 | onDelete: Cascade for Item → Snapshot/GeneratedContent | SetNull | Child records are meaningless without parent Item |
+| 8 | 2026-12-18 | onDelete: SetNull for User → GeneratedContent/PublishingLog | Cascade | Preserves history when user is removed |
+| 9 | 2026-12-18 | Store references, not copies | Copy full catalogs | Item stores externalId + siteId only; never mirrors entire catalog |
+| 10 | 2026-12-18 | CORS disabled by default | CORS enabled with specific origins | Web app uses same-origin proxy; reduces attack surface |
+| 11 | 2026-12-18 | Prisma ORM with PostgreSQL | Raw SQL; other ORM | Type-safe DB access; migrations; fits Express + Node stack |
+| 12 | 2026-12-18 | Pino logger with redaction | Console.log; Winston | Structured logging; automatic secret redaction; production-ready |
+| 13 | 2026-12-18 | Zod for env validation | Manual validation; dotenv only | Fail-fast on missing config; type-safe env object |
+| 14 | 2026-12-18 | Vitest for testing | Jest | Native ESM support; faster; TypeScript-first |
+| 15 | 2026-12-18 | Docker Compose with Postgres + Redis (127.0.0.1 only) | External managed DB | Local development parity; ports bound to loopback only |
