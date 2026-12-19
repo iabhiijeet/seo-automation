@@ -461,6 +461,7 @@ export class WooCommerceConnector extends BaseConnector {
       slug: normalized.slug,
       url: normalized.url,
       imageUrl: mainImage?.url ?? "",
+      status: safeString(product?.status) || undefined,
     };
   }
 

@@ -6,7 +6,7 @@ import type {
   ItemRef,
   NormalizedItem,
 } from "@siteseo/shared";
-import type { Connector, ConnectorCredentials, ListItemsOptions, SiteConfig } from "./types";
+import type { Connector, ConnectorCredentials, ListItemsOptions, ResolveResult, SiteConfig } from "./types";
 import {
   AuthError,
   ConnectorError,
@@ -165,7 +165,7 @@ export abstract class BaseConnector implements Connector {
   protected abstract doGetItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }>;
   protected abstract doResolveItem(
     urlOrSlugOrId: string
-  ): Promise<ItemRef | { kind: "notFound"; reason: string }>;
+  ): Promise<ResolveResult>;
   protected abstract doUpdateItem(externalId: string, patch: ItemPatch): Promise<void>;
   protected abstract doGetMainImage(item: NormalizedItem): ImageRef | null;
   protected abstract doUpdateImageAlt(imageRef: ImageRef, alt: string): Promise<void>;
@@ -197,8 +197,18 @@ export abstract class BaseConnector implements Connector {
 
   async resolveItem(
     urlOrSlugOrId: string
-  ): Promise<ItemRef | { kind: "notFound"; reason: string }> {
+  ): Promise<ResolveResult> {
     return this.doResolveItem(urlOrSlugOrId);
+  }
+
+  async isInternalItemUrl(url: string): Promise<boolean> {
+    try {
+      const target = new URL(url);
+      const base = new URL(this.config.baseUrl);
+      return target.host === base.host;
+    } catch {
+      return false;
+    }
   }
 
   async updateItem(externalId: string, patch: ItemPatch): Promise<void | DryRunResult> {

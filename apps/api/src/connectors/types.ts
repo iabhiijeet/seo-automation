@@ -25,6 +25,11 @@ export interface ListItemsOptions {
   status?: string;
 }
 
+export type ResolveResult =
+  | ItemRef
+  | { kind: "notFound"; reason: string }
+  | { kind: "ambiguous"; reason: string };
+
 export interface Connector {
   readonly platform: string;
   readonly capabilities: Capabilities;
@@ -38,7 +43,9 @@ export interface Connector {
     options?: ListItemsOptions
   ): Promise<{ items: ItemRef[]; nextCursor?: string }>;
   getItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }>;
-  resolveItem(urlOrSlugOrId: string): Promise<ItemRef | { kind: "notFound"; reason: string }>;
+  resolveItem(urlOrSlugOrId: string): Promise<ResolveResult>;
+  /** Optional; defaults to "same host as config.baseUrl" when not implemented. */
+  isInternalItemUrl?(url: string): Promise<boolean>;
   updateItem(externalId: string, patch: ItemPatch): Promise<void | DryRunResult>;
   getMainImage(item: NormalizedItem): ImageRef | null;
   updateImageAlt(imageRef: ImageRef, alt: string): Promise<void | DryRunResult>;

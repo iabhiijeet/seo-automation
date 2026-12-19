@@ -6,6 +6,7 @@ import { buildInput } from "./inputBuilder";
 import { AI_PROMPT_VERSION } from "./templates";
 import { validateGeneration } from "./validators";
 import { estimateCost } from "./cost";
+import { getLinkCandidates } from "../services/linkTargets";
 import type { AiGenerationOutput } from "@siteseo/shared";
 import type { GenerationResult, SiteAIConfig } from "./types";
 
@@ -79,7 +80,13 @@ export class GenerationService {
 
     const normalized = snapshot.normalized as unknown as import("@siteseo/shared").NormalizedItem;
     const siteConfig = toSiteConfig(site);
-    const links = rawLinks.map((l) => ({ url: l.url, title: l.title ?? null }));
+
+    // Prefer resolved link targets from #15 when present; otherwise fall back to --links.
+    let links = rawLinks.map((l) => ({ url: l.url, title: l.title ?? null }));
+    const candidates = await getLinkCandidates(item.id, 8);
+    if (candidates.length > 0) {
+      links = candidates.map((c) => ({ url: c.url, title: c.anchorText }));
+    }
 
     const hash = inputHash(item.id, snapshot.id, normalized, links);
     const { system, user } = buildInput(normalized, siteConfig, links);

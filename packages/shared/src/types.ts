@@ -41,6 +41,8 @@ export interface ItemRef {
   slug: string;
   url: string;
   imageUrl: string;
+  /** Optional publication status when the platform exposes one (e.g. "publish", "draft"). */
+  status?: string;
 }
 
 export interface ImageRef {

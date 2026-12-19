@@ -3,6 +3,7 @@ import { decryptJson } from "../src/lib/crypto";
 import { defaultRegistry } from "../src/connectors/registry";
 import type { SiteConfig, ConnectorCredentials } from "../src/connectors/types";
 import { ImportService } from "../src/services/import";
+import { planCsvColumns } from "../src/services/csvColumns";
 import * as fs from "fs";
 import * as path from "path";
 
@@ -78,47 +79,54 @@ function parseCsvContent(content: string): string[][] {
   return lines;
 }
 
-const CSV_IDENTIFIER_HEADERS = new Set([
-  "url", "slug", "id", "product_id", "product_url", "permalink",
-]);
+interface Options {
+  siteId: string;
+  file: string;
+  urlCol?: string;
+  linksCols: string[];
+  header: boolean;
+  headerExplicit: boolean;
+}
 
-function detectIdentifierColumn(headers: string[]): number | null {
-  const normalized = headers.map((h) => h.trim().toLowerCase());
-  for (let i = 0; i < normalized.length; i++) {
-    if (CSV_IDENTIFIER_HEADERS.has(normalized[i])) return i;
+function parseArgs(args: string[]): Options {
+  const positionals: string[] = [];
+  const opts: Options = { siteId: "", file: "", linksCols: [], header: true, headerExplicit: false };
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--header") opts.header = true;
+    else if (arg === "--no-header") { opts.header = false; opts.headerExplicit = true; }
+    else if (arg === "--url-col") opts.urlCol = args[++i];
+    else if (arg.startsWith("--url-col=")) opts.urlCol = arg.slice("--url-col=".length);
+    else if (arg === "--links-col") opts.linksCols.push(args[++i]);
+    else if (arg.startsWith("--links-col=")) opts.linksCols.push(arg.slice("--links-col=".length));
+    else if (!arg.startsWith("--")) positionals.push(arg);
   }
-  return null;
-}
 
-function looksLikeHeader(firstLine: string[]): boolean {
-  if (firstLine.length === 0) return true;
-  const joined = firstLine.join(" ").toLowerCase();
-  const identifierWords = ["url", "slug", "id", "product", "permalink"];
-  return identifierWords.some((w) => joined.includes(w));
-}
+  if (positionals.length >= 2) {
+    opts.siteId = positionals[0];
+    opts.file = positionals[1];
+  }
 
-function parseArgs(args: string[]): { siteId: string; file: string } {
-  const siteId = args[0];
-  const file = args[1];
-  if (!siteId || !file) {
-    console.error("Usage: npm run import:csv -- <siteId> <file.csv>");
+  if (!opts.siteId || !opts.file) {
+    console.error("Usage: npm run import:csv -- <siteId> <file.csv> [--url-col <name|index>] [--links-col <name|index|range>]... [--header|--no-header]");
     process.exit(1);
   }
-  return { siteId, file };
+  return opts;
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const { siteId, file } = parseArgs(args);
+  const opts = parseArgs(args);
 
-  const filePath = path.resolve(file);
+  const filePath = path.resolve(opts.file);
   if (!fs.existsSync(filePath)) {
     console.error(`File not found: ${filePath}`);
     process.exit(1);
   }
 
   const site = await prisma.site.findUnique({
-    where: { id: siteId },
+    where: { id: opts.siteId },
     select: {
       id: true, name: true, baseUrl: true, platform: true, seoPlugin: true,
       rateLimitPerMin: true, concurrency: true, encryptedCredentials: true,
@@ -126,7 +134,7 @@ async function main() {
   });
 
   if (!site) {
-    console.error(`Site not found: ${siteId}`);
+    console.error(`Site not found: ${opts.siteId}`);
     process.exit(1);
   }
 
@@ -155,7 +163,7 @@ async function main() {
   };
 
   const connector = defaultRegistry.build(site.platform, config, credentials);
-  const service = new ImportService(siteId, site, connector, credentials);
+  const service = new ImportService(opts.siteId, site, connector, credentials);
 
   console.log(`Importing CSV "${filePath}" for site "${site.name}"`);
 
@@ -175,38 +183,70 @@ async function main() {
     return;
   }
 
-  let dataLines: string[][];
-  let identifierCol: number | null = null;
-
-  const headerCol = detectIdentifierColumn(lines[0]);
-  if (headerCol !== null) {
-    dataLines = lines.slice(1);
-    identifierCol = headerCol;
-  } else if (lines.length === 1 && lines[0].length === 1 && !looksLikeHeader(lines[0])) {
-    dataLines = lines;
-    identifierCol = 0;
-  } else if (lines[0].length === 1 && !looksLikeHeader(lines[0])) {
-    dataLines = lines;
-    identifierCol = 0;
-  } else {
-    console.error("No identifiable column found. Use a header named url, slug, id, product_id, product_url, or permalink.");
+  const { plan, error } = planCsvColumns(lines, {
+    urlCol: opts.urlCol,
+    linksCols: opts.linksCols,
+    header: opts.header,
+    headerExplicit: opts.headerExplicit,
+  });
+  if (error) {
+    console.error(error);
+    process.exit(1);
+  }
+  if (!plan) {
+    console.error("Could not plan CSV columns.");
     process.exit(1);
   }
 
-  const rows = dataLines.map((fields, idx) => {
-    const val = fields[identifierCol!] ?? "";
-    return { value: val, row: idx + 2 };
-  }).filter((r) => r.value.trim().length > 0);
+  const { dataLines, identifierCol, linksCols } = plan;
+  const headers = plan.headers;
+
+  // Build per-row mapped rows.
+  const rows: Array<{ identifier: string; linksRaw?: string; extraColumns?: Record<string, string>; row?: number }> = [];
+  dataLines.forEach((fields, idx) => {
+    const identifier = fields[identifierCol] ?? "";
+    if (!identifier || identifier.trim().length === 0) return;
+
+    const links = linksCols
+      .flatMap((cols) => cols.map((c) => fields[c] ?? ""))
+      .filter((v) => v.trim().length > 0)
+      .join("\n");
+
+    const extraColumns: Record<string, string> = {};
+    if (headers) {
+      fields.forEach((val, ci) => {
+        if (ci === identifierCol) return;
+        if (linksCols.some((cols) => cols.includes(ci))) return;
+        const h = headers[ci] ?? `col${ci + 1}`;
+        if (val.trim().length > 0) extraColumns[h] = val;
+      });
+    } else if (linksCols.length > 0) {
+      // No header: name extra columns by index.
+      fields.forEach((val, ci) => {
+        if (ci === identifierCol) return;
+        if (linksCols.some((cols) => cols.includes(ci))) return;
+        if (val.trim().length > 0) extraColumns[`col${ci + 1}`] = val;
+      });
+    }
+
+    rows.push({
+      identifier,
+      linksRaw: links || undefined,
+      extraColumns: Object.keys(extraColumns).length > 0 ? extraColumns : undefined,
+      row: idx + (headers ? 2 : 1),
+    });
+  });
 
   console.log(`Found ${rows.length} data rows`);
 
-  const result = await service.importFromRows(rows);
+  const result = await service.importFromRowsMapped(rows);
 
   console.log("\n=== Import Summary ===");
   console.log(`Total rows: ${result.total}`);
   console.log(`Imported: ${result.imported}`);
   console.log(`Duplicate: ${result.duplicate}`);
   console.log(`Unresolved: ${result.unresolved}`);
+  console.log(`Links stored: ${result.linksStored}`);
   console.log(`Truncated: ${result.truncated}`);
 
   if (result.unresolvedRows.length > 0) {
@@ -220,11 +260,20 @@ async function main() {
   fs.writeFileSync(resultsFile, JSON.stringify({
     ...result,
     sourceFile: filePath,
-    siteId,
+    siteId: opts.siteId,
   }, null, 2));
   console.log(`\nResults written to ${resultsFile}`);
 
   await prisma.$disconnect();
+}
+
+function colToIndex(col: string): number | null {
+  let n = 0;
+  for (const ch of col.toUpperCase()) {
+    if (ch < "A" || ch > "Z") return null;
+    n = n * 26 + (ch.charCodeAt(0) - 64);
+  }
+  return n - 1;
 }
 
 main().catch((err) => {

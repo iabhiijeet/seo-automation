@@ -141,6 +141,8 @@ model Item {
   snapshots     Snapshot[]
   generatedContent GeneratedContent[]
   publishingLogs PublishingLog[]
+  linkTargets ItemLinkTarget[]
+  sourceMeta Json?
 
   @@unique([siteId, externalId, contentType])
   @@index([siteId, status])
@@ -163,6 +165,34 @@ model Snapshot {
   @@index([itemId])
   @@index([itemId, capturedAt])
   @@map("snapshots")
+}
+
+enum LinkTargetStatus {
+  PENDING
+  RESOLVED
+  UNRESOLVED
+  EXCLUDED
+}
+
+model ItemLinkTarget {
+  id               String           @id @default(cuid())
+  itemId           String
+  targetUrl        String
+  targetExternalId String?
+  targetTitle      String?
+  position         Int
+  status           LinkTargetStatus @default(PENDING)
+  reason           String?
+  source           String
+  resolvedAt       DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  item Item @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, targetUrl])
+  @@index([itemId, status])
+  @@map("item_link_targets")
 }
 
 model ImportRun {

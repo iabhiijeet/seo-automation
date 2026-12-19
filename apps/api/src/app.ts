@@ -8,6 +8,12 @@ import { requestIdMiddleware } from "./middleware/requestId";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { loadUser, requireAuth, csrfProtection } from "./middleware/auth";
 import { healthHandler } from "./routes/health";
+import {
+  listLinksHandler,
+  resolveLinksHandler,
+  patchLinkHandler,
+  putLinksHandler,
+} from "./routes/links";
 import { loginHandler, logoutHandler, meHandler } from "./routes/auth";
 import {
   createSiteHandler,
@@ -83,6 +89,12 @@ export function createApp(): Application {
   app.get("/api/items/:id", getItemHandler as any);
   app.get("/api/items/:id/snapshot", getItemSnapshotHandler as any);
   app.post("/api/items/:id/fetch", fetchItemHandler as any);
+
+  // Link targets (Prompt #15)
+  app.get("/api/items/:id/links", listLinksHandler as any);
+  app.post("/api/items/:id/links", putLinksHandler as any);
+  app.post("/api/items/:id/links/resolve", resolveLinksHandler as any);
+  app.patch("/api/items/:id/links/:linkId", patchLinkHandler as any);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

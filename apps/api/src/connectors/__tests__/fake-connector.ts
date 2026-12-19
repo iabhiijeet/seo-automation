@@ -1,3 +1,4 @@
+import type { ResolveResult } from "../types";
 import type {
   Capabilities,
   DryRunResult,
@@ -11,6 +12,8 @@ import type { SiteConfig, ConnectorCredentials } from "../types";
 
 export interface FakeConnectorOptions {
   items?: Map<string, NormalizedItem>;
+  itemStatus?: Record<string, string>;
+  ambiguousExternalId?: string;
   failOnExternalId?: string;
   failOnTestConnection?: boolean;
   failOnGetItem?: string;
@@ -26,6 +29,8 @@ export interface FakeConnectorOptions {
 
 export class FakeConnector extends BaseConnector {
   items: Map<string, NormalizedItem>;
+  private readonly itemStatus?: Record<string, string>;
+  private readonly ambiguousExternalId?: string;
   private readonly failOnExternalId?: string;
   private readonly failOnTestConnection: boolean;
   private readonly failOnGetItem?: string;
@@ -44,6 +49,8 @@ export class FakeConnector extends BaseConnector {
   ) {
     super(config, credentials, { dryRun: options.dryRun });
     this.items = options.items ?? new Map();
+    this.itemStatus = options.itemStatus;
+    this.ambiguousExternalId = options.ambiguousExternalId;
     this.failOnExternalId = options.failOnExternalId;
     this.failOnTestConnection = options.failOnTestConnection ?? false;
     this.failOnGetItem = options.failOnGetItem;
@@ -110,19 +117,27 @@ export class FakeConnector extends BaseConnector {
 
   protected async doResolveItem(
     urlOrSlugOrId: string
-  ): Promise<ItemRef | { kind: "notFound"; reason: string }> {
+  ): Promise<ResolveResult> {
     for (const item of this.items.values()) {
       if (item.externalId === urlOrSlugOrId || item.slug === urlOrSlugOrId || item.url === urlOrSlugOrId) {
+        if (this.ambiguousExternalId && item.externalId === this.ambiguousExternalId) {
+          return { kind: "ambiguous", reason: "Multiple items match the reference" };
+        }
         return {
           externalId: item.externalId,
           title: item.title,
           slug: item.slug,
           url: item.url,
           imageUrl: item.images[0]?.url ?? "",
+          status: this.itemStatus?.[item.externalId],
         };
       }
     }
     return { kind: "notFound", reason: "Item not found" };
+  }
+
+  async isInternalItemUrl(url: string): Promise<boolean> {
+    return super.isInternalItemUrl(url);
   }
 
   protected async doUpdateItem(externalId: string, patch: ItemPatch): Promise<void> {
