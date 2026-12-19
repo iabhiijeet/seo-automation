@@ -19,7 +19,7 @@
 | 13.5 | Stabilize tests and reconcile docs | DONE | 2026-12-19 | (this commit) | dedicated siteseo_test DB forced by tests, single-place test env, globalSetup migrations, central TRUNCATE cleanup, serial DB tests; docs/prompts + PROMPTS.md; full suite 3x 136 passed / 2 skipped |
 | 14 | AI content generation layer | DONE | 2026-12-19 | ff34a20 | Uses GeneratedContent + Item lifecycle (no new Generation model, no BullMQ); cost table, low-trust description, context-aware risky-claim validator; ai:generate/ai:batch CLI; 9 service tests on GeneratedContent; full suite 175 passed | 2 skipped | Live-gen step deferred to manual run by user |
 | 15 | AI | TODO | | | |
-| 16 | Publishing | TODO | | | |
+| 16 | Approve, publish, verify, rollback | DONE | 2026-12-19 | 95537d5 | ALLOW_LIVE_PUBLISH guard, approve/reject/edit (new version), publish (conflict 409+diff, force, dryRun, idempotent, auto-restore, verify, imageAlt gated), rollback, history; Site.allowImageAltWrite; 13 tests | 2 skipped |
 | 17 | Publishing | TODO | | | |
 | 18 | Dashboard | TODO | | | |
 | 19 | Dashboard | TODO | | | |

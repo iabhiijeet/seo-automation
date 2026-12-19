@@ -78,13 +78,26 @@ Dev `.env` holds real WooCommerce credentials for fifozone.com. After `npm run d
 
 Prompt #14: AI content generation layer (commit ff34a20). Uses the existing GeneratedContent model + Item lifecycle (no new Generation model, no BullMQ). GenerationService: idempotency via inputHash stored on GeneratedContent.issues, creates a new GeneratedContent version (VALID/INVALID) and sets Item AWAITING_APPROVAL or FAILED, computes a cost estimate via ai/cost.ts, marks the existing description as LOW-TRUST in the prompt, and the risky-claim validator is context-aware (dosage/size not present in input become unverified). CLI: `npm run ai:generate -- <siteId> <productId> [--dry-run] [--force]`, `npm run ai:batch -- <siteId> [--limit N] [--status publish]`.
 
+## First live publish checklist (manual, by you)
+
+Do not enable live writes until you have reviewed this. The app refuses to write through any non-fake connector unless `ALLOW_LIVE_PUBLISH=true` is set in the environment.
+
+1. Pick a draft or low-traffic product. Prefer an item with status PENDING/AWAITING_APPROVAL and an original snapshot.
+2. Set `ALLOW_LIVE_PUBLISH=true` in the runtime environment (not committed). Keep it false by default.
+3. Approve content: `POST /api/content/:id/approve` (include `acknowledge:true` if the content needs review / has unverified entries). It fails if the content has hard validation errors.
+4. Dry run: `POST /api/items/:id/publish` with `{ contentId, dryRun: true }`. Review `wouldSend` and `diffAgainstLive`. Nothing is written.
+5. Publish: `POST /api/items/:id/publish` with `{ contentId }` (add `force:true` only if you understand the conflict). The service re-reads live, conflicts (409 with field diff) if live changed since the snapshot, writes only allow-listed fields, re-reads to verify, and logs. Image alt is skipped unless the site has `allowImageAltWrite` and the connector reports imageAlt capability ok.
+6. Check the public page and WP Admin / the target's own editor. A public-page title/meta mismatch is only a WARNING (page cache); a connector re-read mismatch is a failure and triggers automatic restore.
+7. If anything is wrong: `POST /api/items/:id/rollback` restores the original snapshot values and re-reads to verify. Rolling back twice is a no-op.
+8. After you are satisfied, set `ALLOW_LIVE_PUBLISH` back to false (default).
+
 ## Live-generation step (deferred)
 
-The #14 "done when" included a live generation with a real LLM against a real site. Per the batch instructions this is DEFERRED and must be run manually by the user. Nothing in code performs a live LLM call by default (LLM_PROVIDER defaults to mock; LLM_LIVE_TEST is not set). Verify manually: set a real provider/key in .env, then `npm run ai:generate -- <siteId> <productId>` and confirm a VALID GeneratedContent + Item AWAITING_APPROVAL, then publish via #16.
+The #14 "done when" included a live generation with a real LLM against a real site. This is DEFERRED and must be run manually by the user. Nothing in code performs a live LLM call by default (LLM_PROVIDER defaults to mock; LLM_LIVE_TEST is not set). Verify manually: set a real provider/key in .env, then `npm run ai:generate -- <siteId> <productId>` and confirm a VALID GeneratedContent + Item AWAITING_APPROVAL, then publish via #16.
 
 ## Next prompt to run
 
-Prompt #15: Internal link suggestions.
+Prompt #17: Generic connector.
 
 ## Open problems
 
