@@ -41,6 +41,7 @@ import {
   getItemSnapshotHandler,
   fetchItemHandler,
 } from "./routes/import";
+import { exportHandler, importGenericHandler } from "./routes/generic";
 
 export function createApp(): Application {
   const app = express() as unknown as Application & { use: (arg: any) => void };
@@ -88,6 +89,8 @@ export function createApp(): Application {
 
   // Import routes
   app.post("/api/sites/:id/import/csv", importCsvHandler as any);
+  app.post("/api/sites/:id/import/generic", importGenericHandler as any);
+  app.get("/api/sites/:id/export", exportHandler as any);
   app.post("/api/sites/:id/import/listing", importListingHandler as any);
   app.get("/api/sites/:id/import/runs", importRunsHandler as any);
   app.get("/api/sites/:id/counts", siteCountsHandler as any);

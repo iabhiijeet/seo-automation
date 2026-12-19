@@ -15,6 +15,8 @@ export interface SiteConfig {
   concurrency: number;
   platform?: string;
   seoPlugin?: string;
+  webhookUrl?: string;
+  webhookSecret?: string;
 }
 
 export interface ConnectorCredentials {

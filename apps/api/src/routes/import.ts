@@ -19,7 +19,7 @@ const CSV_IDENTIFIER_HEADERS = new Set([
   "url", "slug", "id", "product_id", "product_url", "permalink",
 ]);
 
-function parseCsvContent(content: string): string[][] {
+export function parseCsvContent(content: string): string[][] {
   const lines: string[][] = [];
   let i = 0;
   const len = content.length;
@@ -28,6 +28,7 @@ function parseCsvContent(content: string): string[][] {
     const fields: string[] = [];
     let field = "";
     let inQuotes = false;
+    let broke = false;
 
     while (i < len) {
       const ch = content[i];
@@ -59,11 +60,13 @@ function parseCsvContent(content: string): string[][] {
           fields.push(field);
           lines.push(fields);
           field = "";
+          broke = true;
           break;
         } else if (ch === "\n") {
           fields.push(field);
           lines.push(fields);
           field = "";
+          broke = true;
           i++;
           break;
         } else {
@@ -73,7 +76,7 @@ function parseCsvContent(content: string): string[][] {
       }
     }
 
-    if (field !== "" || fields.length > 0) {
+    if (!broke && (field !== "" || fields.length > 0)) {
       fields.push(field);
       lines.push(fields);
     }
@@ -84,12 +87,12 @@ function parseCsvContent(content: string): string[][] {
   return lines;
 }
 
-function stripBom(str: string): string {
+export function stripBom(str: string): string {
   if (str.charCodeAt(0) === 0xFEFF) return str.slice(1);
   return str;
 }
 
-function detectIdentifierColumn(headers: string[]): number | null {
+export function detectIdentifierColumn(headers: string[]): number | null {
   const normalized = headers.map((h) => h.trim().toLowerCase());
   for (let i = 0; i < normalized.length; i++) {
     if (CSV_IDENTIFIER_HEADERS.has(normalized[i])) return i;
@@ -97,7 +100,7 @@ function detectIdentifierColumn(headers: string[]): number | null {
   return null;
 }
 
-function looksLikeHeader(firstLine: string[]): boolean {
+export function looksLikeHeader(firstLine: string[]): boolean {
   if (firstLine.length === 0) return true;
   const joined = firstLine.join(" ").toLowerCase();
   const identifierWords = ["url", "slug", "id", "product", "permalink"];
