@@ -112,7 +112,8 @@ Prompt #18: Dashboard.
 ## Open problems
 
 - Prompt #6 alt-text write test is DONE (evidence in FINDINGS.md Verified + `scripts/out/media-backup-186783-2026-12-18T13-05-39-532Z.json`). Open side effect: writing `alt_text` via `POST /wp/v2/media/{id}` also changed `description`; connector preserves the original description in the write. Public alt attribute was not visible due to LiteSpeed caching.
-- #14 AI, #15 AI, #16–#22 Publishing/Dashboard, #23–#24 Queue and bulk, #25–#28 Hardening, #29–#31 More platforms are all TODO.
+- #14–#17 are DONE (live-gen deferred; see BATCH_REPORT.md). #18–#22 Dashboard, #23–#24 Queue and bulk, #25–#28 Hardening, #29–#31 More platforms are TODO.
+- #17 fixed a `parseCsvContent` bug that duplicated newline-terminated lines; covered by the generic + import tests.
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
 - Empty value / deleted key behavior for Rank Math meta keys not tested.
 - WooCommerce bulk update limits for ~13,599 products (pagination, rate limits, batch endpoints).
