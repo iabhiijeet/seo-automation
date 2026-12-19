@@ -3,23 +3,7 @@ import request from "supertest";
 import { hashPassword } from "../lib/auth";
 import { prisma } from "../lib/db";
 import { FakeConnector } from "../connectors/__tests__/fake-connector.js";
-import crypto from "crypto";
 import { _resetEnvForTest } from "../config/env";
-
-const TEST_MASTER_KEY = crypto.randomBytes(32).toString("base64");
-const ORIGINAL_ENV = { ...process.env };
-
-function setTestEnv() {
-  process.env.NODE_ENV = "test";
-  process.env.PORT = "0";
-  process.env.DATABASE_URL = "postgresql://siteseo:siteseo@localhost:5434/siteseo";
-  process.env.ADMIN_EMAIL = "admin@test.com";
-  process.env.ADMIN_PASSWORD = "LongEnoughPass1!";
-  process.env.JWT_SECRET = "thisisatestsecretthirtytwochars!!";
-  process.env.MASTER_KEY = TEST_MASTER_KEY;
-  process.env.COOKIE_SECURE = "false";
-  process.env.JWT_EXPIRES_IN = "12h";
-}
 
 async function createAuthenticatedUser() {
   await prisma.user.deleteMany({ where: { email: "siteowner@test.com" } });
@@ -76,7 +60,6 @@ async function createAppWithFakeConnector(): Promise<any> {
 
 describe("Sites API", () => {
   beforeEach(() => {
-    setTestEnv();
     _resetEnvForTest();
   });
 
@@ -86,7 +69,6 @@ describe("Sites API", () => {
     await prisma.user.deleteMany({});
     await prisma.workspace.deleteMany({});
     await prisma.$disconnect();
-    process.env = { ...ORIGINAL_ENV };
     _resetEnvForTest();
     vi.resetModules();
   });

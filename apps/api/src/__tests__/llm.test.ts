@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import crypto from "crypto";
 import { z } from "zod";
 import { prisma } from "../lib/db";
 import { MockProvider } from "../services/llm/providers/mock";
@@ -7,23 +6,6 @@ import { withResilience } from "../services/llm/resilience";
 import { createProvider, getDefaultProvider } from "../services/llm/index";
 import { LLMError } from "../services/llm/errors";
 import { _resetEnvForTest } from "../config/env";
-
-const TEST_MASTER_KEY = crypto.randomBytes(32).toString("base64");
-const ORIGINAL_ENV = { ...process.env };
-
-function setTestEnv() {
-  process.env.NODE_ENV = "test";
-  process.env.PORT = "0";
-  process.env.DATABASE_URL = "postgresql://siteseo:siteseo@localhost:5434/siteseo";
-  process.env.ADMIN_EMAIL = "admin@test.com";
-  process.env.ADMIN_PASSWORD = "LongEnoughPass1!";
-  process.env.JWT_SECRET = "thisisatestsecretthirtytwochars!!";
-  process.env.MASTER_KEY = TEST_MASTER_KEY;
-  process.env.COOKIE_SECURE = "false";
-  process.env.JWT_EXPIRES_IN = "12h";
-  process.env.LLM_PROVIDER = "mock";
-  process.env.LLM_MODEL = "mock-model";
-}
 
 async function cleanup() {
   try {
@@ -45,13 +27,11 @@ function wrap(mock: MockProvider, opts: { maxRetries?: number; maxConcurrency?: 
 
 describe("LLM Provider Abstraction", () => {
   beforeEach(() => {
-    setTestEnv();
     _resetEnvForTest();
   });
 
   afterEach(async () => {
     await cleanup();
-    process.env = { ...ORIGINAL_ENV };
     _resetEnvForTest();
     vi.resetModules();
   });
@@ -170,10 +150,20 @@ describe("LLM Provider Abstraction", () => {
 
   describe("config validation", () => {
     it("rejects missing API key for openai provider", async () => {
-      process.env.LLM_PROVIDER = "openai";
-      delete process.env.LLM_API_KEY;
-      _resetEnvForTest();
-      expect(() => getDefaultProvider()).toThrow();
+      const previousProvider = process.env.LLM_PROVIDER;
+      const previousApiKey = process.env.LLM_API_KEY;
+      try {
+        process.env.LLM_PROVIDER = "openai";
+        delete process.env.LLM_API_KEY;
+        _resetEnvForTest();
+        expect(() => getDefaultProvider()).toThrow();
+      } finally {
+        if (previousProvider === undefined) delete process.env.LLM_PROVIDER;
+        else process.env.LLM_PROVIDER = previousProvider;
+        if (previousApiKey === undefined) delete process.env.LLM_API_KEY;
+        else process.env.LLM_API_KEY = previousApiKey;
+        _resetEnvForTest();
+      }
     });
 
     it("creates mock provider with defaults", async () => {

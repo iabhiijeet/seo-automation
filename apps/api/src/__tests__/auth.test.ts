@@ -1,27 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import request from "supertest";
 
-const originalEnv = { ...process.env };
-
-function setTestEnv() {
-  process.env.NODE_ENV = "test";
-  process.env.PORT = "0";
-  process.env.DATABASE_URL = "postgresql://siteseo:siteseo@localhost:5434/siteseo";
-  process.env.ADMIN_EMAIL = "admin@test.com";
-  process.env.ADMIN_PASSWORD = "LongEnoughPass1!";
-  process.env.JWT_SECRET = "thisisatestsecretthirtytwochars!!";
-  process.env.MASTER_KEY = require("crypto").randomBytes(32).toString("base64");
-  process.env.COOKIE_SECURE = "false";
-  process.env.JWT_EXPIRES_IN = "12h";
-}
-
 beforeEach(() => {
-  setTestEnv();
   vi.resetModules();
 });
 
 afterEach(() => {
-  process.env = { ...originalEnv };
   vi.resetModules();
 });
 

@@ -15,7 +15,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 - `src/app.ts` — Express app with helmet, CORS (disabled by default), pino-http logging, JSON body limit, request-id middleware, routes, 404 handler, error handler.
 - `src/server.ts` — Starts the Express server, loads config with fail-fast validation, handles uncaught exceptions/unhandled rejections.
-- `src/config/env.ts` — Zod-based environment validation (NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL).
+- `src/config/env.ts` — Zod-based environment validation (NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL, auth, crypto and LLM vars). `loadEnv(source?)` accepts an env source so validation tests do not mutate `process.env`.
 - `src/logger.ts` — Pino logger with redaction list for authorization headers, cookies, passwords, keys, secrets.
 - `src/middleware/requestId.ts` — Request ID middleware (x-request-id header).
 - `src/middleware/errorHandler.ts` — Centralized error handler + 404 handler.
@@ -34,7 +34,15 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
 - `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. (BUILT — Prompt #9)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
-- `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]). (see DATA_MODEL.md)
+- `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
+
+## Testing (Prompt #13.5)
+
+- Dedicated `siteseo_test` database; `src/test/testDatabaseUrl.ts` resolves `TEST_DATABASE_URL` / `DATABASE_URL` / default local `siteseo_test` and refuses any database whose name does not end in `_test`.
+- `src/test/globalSetup.ts` creates the `_test` database if missing and runs `prisma migrate deploy` against it.
+- `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
+- `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) after every test.
+- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 9 test files, 136 passed, 2 skipped (138 total).
 
 ## Components (planned)
 

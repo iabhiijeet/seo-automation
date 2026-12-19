@@ -45,10 +45,10 @@ let _env: Env | null = null;
 
 export class EnvError extends Error {}
 
-export function loadEnv(): Env {
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   if (_env) return _env;
 
-  const result = envSchema.safeParse(process.env);
+  const result = envSchema.safeParse(source);
   if (!result.success) {
     const missing = Object.keys(result.error.flatten().fieldErrors);
     throw new EnvError(
