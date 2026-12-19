@@ -1,0 +1,16 @@
+# Prompt #17: Generic connector
+
+Goal: support a `GENERIC` platform (no API) honestly — reads come from imported data, writes go to a configured webhook — plus import/export routes, with strict SSRF and secret-handling safety. No live-site writes; FakeConnector + local fake HTTP server only.
+
+1. Schema (one migration): `Site.webhookUrl String?`, `Site.webhookSecretEnc String?` (AES-256-GCM via lib/crypto).
+2. GenericConnector (connectors/generic.ts): platform GENERIC, writableFields = the same 5 (`descriptionHtml`, `shortDescription`, `seoTitle`, `seoDescription`, `imageAlt`), capabilities {read, write, seo, imageAlt:false}. Read from an in-memory item store populated by import. Write = POST to the webhook with JSON `{externalId, ...patch}` and headers `X-SSA-Timestamp`, `X-SSA-Signature` (HMAC-SHA256 of `"<timestamp>.<body>"`), `X-SSA-Idempotency-Key` (`<externalId>:<timestamp>`). Retry 5xx with backoff (max 3), do NOT retry 4xx, enforce a timeout, `redirect: "manual"`. Without a webhook: dry-run returns wouldSend and does not send; non-dry-run throws. Register GENERIC in the registry and expose `buildGenericConnectorWithWebhook(siteId)` that decrypts `webhookSecretEnc`.
+3. SSRF guard (lib/ssrf.ts): https-only (http localhost allowed in tests), reject URL credentials, resolve DNS and reject private/loopback/link-local/metadata IPv4 and IPv6 (incl. IPv4-mapped IPv6), no redirects. Injectable lookup for tests.
+4. Import: `POST /api/sites/:id/import/generic` accepting multipart `file` or JSON `{content, urlCol, linksCols, header}`. Reuse `planCsvColumns` (no header + multi-column requires explicit options and a clear error) and the existing `ImportService.importFromRowsMapped` + link-target columns + `Item.sourceMeta`. Build a GenericConnector whose item store mirrors the CSV so `resolveItem` works. Re-import must not duplicate.
+5. Export: `GET /api/sites/:id/export?format=csv|json&status=APPROVED[&markPublished=1]`. Stream the latest approved/published content per item via `patchFromGeneratedContent`. CSV: formula-injection escaping (prefix `=,+,-,@,TAB,CR` with `'`) and quoting for comma/quote/newline (multi-line cells supported). Mark each exported item via `PublishingLog` action `export` (or `export-publish` + set content PUBLISHED when `markPublished=1`). JSON: array of managed fields. Never leak the webhook secret in responses/logs.
+6. Docs: webhook HMAC verify example (independent Node verifier) and export/import usage in `docs/GENERIC_CONNECTOR.md`.
+7. Tests (local fake HTTP server, no real network): mapping import (CSV/JSON, link targets), export CSV/JSON + formula escaping + multi-line + markPublished, webhook HMAC independently verified, retry 5xx / no retry 4xx / timeout, SSRF rejections (metadata, private http, credentials, DNS→private), secret not in responses/logs, publish via generic dry-run (conflict not applicable — documented). Full suite green; typecheck clean.
+
+Notes / corrections vs. a naive reading:
+- Reuse the existing LLM provider and `GeneratedContent`/Item lifecycle; no new generation model, no BullMQ (per #14 corrections).
+- Live-generation "done when" remains DEFERRED (manual run by the user).
+- Apply without redoing working code; list deviations in the report.

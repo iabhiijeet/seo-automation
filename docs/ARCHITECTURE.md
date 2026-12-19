@@ -33,7 +33,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, oversized raw truncation). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
-- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); WordPress/Shopify/GENERIC remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter)
+- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); `GENERIC` registered to `GenericConnector` (Prompt #17: HMAC webhook writes, CSV/JSON import, export, SSRF guard). WordPress/Shopify remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter, #17 Generic connector)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
 - `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
@@ -48,7 +48,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 ## Components (planned)
 
 - Workspace, User, Site — multi-tenancy. (BUILT in schema)
-- Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (BUILT — Prompt #9 interfaces + Prompt #10 WooCommerce connector and Rank Math SeoAdapter; `WOOCOMMERCE` registered in ConnectorRegistry)
+- Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (BUILT — Prompt #9 interfaces + Prompt #10 WooCommerce connector and Rank Math SeoAdapter; Prompt #17 GenericConnector: read via imported items, write via HMAC-signed webhook, SSRF-guarded; `WOOCOMMERCE` and `GENERIC` registered in ConnectorRegistry)
 - SeoAdapter — Rank Math / Yoast / native. (BUILT — Prompt #9 interface; Prompt #10 RankMathSeoAdapter implementation)
 - ContentType — defines output fields, limits, rules. (BUILT in schema)
 - Item — reference to an external record. (BUILT in schema)
@@ -60,13 +60,13 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Item lifecycle
 
-1. Import item from site via connector. (BUILT — Prompt #12: ImportService, listing/CSV import)
+1. Import item from site via connector. (BUILT — Prompt #12: ImportService, listing/CSV import; Prompt #17: GENERIC CSV/JSON import with column mapping + link targets)
 2. Generate SEO content via LLM + PromptTemplate (BUILT — Prompt #14: GenerationService, validators, idempotency, dry-run; output saved as NEEDS_REVIEW draft, never written to live site)
-3. Human review and approval (PLANNED)
+3. Human review and approval (BUILT — Prompt #16: approve/reject/edit on GeneratedContent; needs-ack acknowledge)
 4. Snapshot original content before overwrite. (BUILT — Prompt #12: SnapshotService, fetchAndSnapshot)
-5. Publish via connector (PLANNED)
-6. Verify by re-reading; abort if live content changed since snapshot (PLANNED)
-7. Log to PublishingLog and AuditLog (PLANNED)
+5. Publish via connector (BUILT — Prompt #16: publishItem with ALLOW_LIVE_PUBLISH guard, conflict/force/dry-run/idempotent/auto-restore/imageAlt gating; Prompt #17: GENERIC writes via HMAC webhook)
+6. Verify by re-reading; abort if live content changed since snapshot (BUILT — Prompt #16: re-read verify, auto-restore on mismatch, optional public-page warning; Prompt #17: webhook 2xx ack)
+7. Log to PublishingLog and AuditLog (BUILT — Prompt #16: publish/rollback/history logs; Prompt #17: export marks PublishingLog "export"/"export-publish")
 
 ## Integrations
 

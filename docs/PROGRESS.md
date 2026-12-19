@@ -18,9 +18,9 @@
 | 13 | LLM provider abstraction | DONE | 2026-12-18 | a0d7975 | LLMProvider interface, OpenAI-compatible/Anthropic/Gemini/Mock providers, withResilience, LlmCall model + migration, zod env config, tests |
 | 13.5 | Stabilize tests and reconcile docs | DONE | 2026-12-19 | (this commit) | dedicated siteseo_test DB forced by tests, single-place test env, globalSetup migrations, central TRUNCATE cleanup, serial DB tests; docs/prompts + PROMPTS.md; full suite 3x 136 passed / 2 skipped |
 | 14 | AI content generation layer | DONE | 2026-12-19 | ff34a20 | Uses GeneratedContent + Item lifecycle (no new Generation model, no BullMQ); cost table, low-trust description, context-aware risky-claim validator; ai:generate/ai:batch CLI; 9 service tests on GeneratedContent; full suite 175 passed | 2 skipped | Live-gen step deferred to manual run by user |
-| 15 | AI | TODO | | | |
+| 15 | Internal link suggestions | DONE | 2026-12-19 | e70b416 | ItemLinkTarget + LinkTargetStatus, link resolution (ambiguous/notFound/non-published), importFromRowsMapped link-target columns, ai/links.ts, routes /api/items/:id/links, scripts/import-csv.ts --url-col/--links-col; 25 tests. Full suite 200 passed | 2 skipped |
 | 16 | Approve, publish, verify, rollback | DONE | 2026-12-19 | 95537d5 | ALLOW_LIVE_PUBLISH guard, approve/reject/edit (new version), publish (conflict 409+diff, force, dryRun, idempotent, auto-restore, verify, imageAlt gated), rollback, history; Site.allowImageAltWrite; 13 tests | 2 skipped |
-| 17 | Publishing | TODO | | | |
+| 17 | Generic connector (GENERIC: webhook writes, CSV/JSON import, export) | DONE | 2026-12-19 | 9c6b9b4 | GenericConnector (HMAC webhook w/ timestamp+signature+idempotency key, 5xx retry/no 4xx retry/timeout, SSRF guard https-only/no credentials/no redirects/private-IP rejection, dry-run-without-webhook); POST /api/sites/:id/import/generic (CSV/JSON column mapping via planCsvColumns + import pipeline + link targets); GET /api/sites/:id/export?format=csv|json&status=APPROVED (streamed, formula-injection escaping, multi-line, PublishingLog export/export-publish + optional markPublished); Site.webhookUrl/webhookSecretEnc; lib/ssrf; fixed parseCsvContent duplicate-line bug; 15 tests. Full suite 228 passed | 2 skipped |
 | 18 | Dashboard | TODO | | | |
 | 19 | Dashboard | TODO | | | |
 | 20 | Dashboard | TODO | | | |

@@ -56,7 +56,7 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - All test env vars are set once in `apps/api/src/test/setupEnv.ts`. Tests never reset the whole env object; tests that change an env var (e.g. `MASTER_KEY`, `LLM_PROVIDER`) restore it and never touch `DATABASE_URL`.
 - Tables are truncated centrally between tests (`setupCleanup.ts`); DB-backed test files run serially (`fileParallelism: false`, `singleFork: true`).
 - Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test` (Postgres on 127.0.0.1:5434 must be up). The shell `DATABASE_URL` (dev database) is ignored by the vitest config in favor of the dedicated test database.
-- Current totals: **153 passed | 2 skipped (155 total), 10 test files** — the 2 skipped are gated on `LIVE_WOO_TEST=1` and `LLM_LIVE_TEST=1`.
+- Current totals: **228 passed | 2 skipped (230 total), 17 test files** — the 2 skipped are gated on `LIVE_WOO_TEST=1` and `LLM_LIVE_TEST=1`.
 
 ## Live verification against the seeded site (fifozone.com, Prompt #10)
 
@@ -76,7 +76,7 @@ Dev `.env` holds real WooCommerce credentials for fifozone.com. After `npm run d
 
 ## Last completed prompt
 
-Prompt #14: AI content generation layer (commit ff34a20). Uses the existing GeneratedContent model + Item lifecycle (no new Generation model, no BullMQ). GenerationService: idempotency via inputHash stored on GeneratedContent.issues, creates a new GeneratedContent version (VALID/INVALID) and sets Item AWAITING_APPROVAL or FAILED, computes a cost estimate via ai/cost.ts, marks the existing description as LOW-TRUST in the prompt, and the risky-claim validator is context-aware (dosage/size not present in input become unverified). CLI: `npm run ai:generate -- <siteId> <productId> [--dry-run] [--force]`, `npm run ai:batch -- <siteId> [--limit N] [--status publish]`.
+Prompt #17: Generic connector for the GENERIC platform (commit 9c6b9b4). GenericConnector writes via an HMAC-signed webhook (X-SSA-Timestamp/X-SSA-Signature/X-SSA-Idempotency-Key), retries 5xx (no retry on 4xx), has a timeout, and is guarded by an SSRF helper (https-only except localhost-in-tests, no URL credentials, no redirects, rejects private/loopback/link-local/metadata IPs). Generic CSV/JSON import with column mapping reuses the #15 import pipeline + link-target columns. Export streams approved/published content as CSV/JSON with formula-injection escaping and marks via PublishingLog (export / export-publish with markPublished). Also fixed a parseCsvContent bug that duplicated newline-terminated lines. #15 (internal links, e70b416) and #16 (approve/publish/verify/rollback, 95537d5) are DONE too. 15 new tests; full suite 228 passed | 2 skipped. See docs/GENERIC_CONNECTOR.md for the webhook verification example and export usage.
 
 ## First live publish checklist (manual, by you)
 
@@ -95,9 +95,19 @@ Do not enable live writes until you have reviewed this. The app refuses to write
 
 The #14 "done when" included a live generation with a real LLM against a real site. This is DEFERRED and must be run manually by the user. Nothing in code performs a live LLM call by default (LLM_PROVIDER defaults to mock; LLM_LIVE_TEST is not set). Verify manually: set a real provider/key in .env, then `npm run ai:generate -- <siteId> <productId>` and confirm a VALID GeneratedContent + Item AWAITING_APPROVAL, then publish via #16.
 
+## Generic connector: import/export (Prompt #17)
+
+GENERIC sites have no API: reads come from imported items and writes go to a configured webhook (`Site.webhookUrl` + encrypted `Site.webhookSecretEnc`). Full details, the HMAC verify example, and SSRF rules are in `docs/GENERIC_CONNECTOR.md`.
+
+- Import CSV/JSON with column mapping (multipart `file` or JSON `{content,urlCol,linksCols,header}`):
+  `curl -X POST http://localhost:4000/api/sites/<siteId>/import/generic -H "X-Requested-With: ssa" -H "Content-Type: application/json" -b cookies.txt -d '{"content":"url,title,links\nhttps://example.com/a,A,https://example.com/b\nhttps://example.com/b,B,","urlCol":"url","linksCols":["links"],"header":true}'`
+- Export approved/published content (streamed CSV/JSON, formula-injection escaped, marks via PublishingLog; add `markPublished=1` to also set content PUBLISHED and log `export-publish`):
+  `curl "http://localhost:4000/api/sites/<siteId>/export?format=csv&status=APPROVED" -H "Cookie: ..."`
+- Webhook contract: `POST <webhookUrl>` JSON `{externalId, ...patch}` with headers `X-SSA-Timestamp`, `X-SSA-Signature` (HMAC-SHA256 of `"<timestamp>.<body>"` with the secret), `X-SSA-Idempotency-Key` (`<externalId>:<timestamp>`). 2xx = success; 5xx/timeout retried (max 3 retries); 4xx not retried; redirects not followed. See `docs/GENERIC_CONNECTOR.md` for an independent Node verifier.
+
 ## Next prompt to run
 
-Prompt #17: Generic connector.
+Prompt #18: Dashboard.
 
 ## Open problems
 
