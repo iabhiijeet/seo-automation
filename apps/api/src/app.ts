@@ -46,6 +46,7 @@ import {
   systemStatusHandler,
   statsHandler,
   contentHandler,
+  contentPendingHandler,
   generateHandler,
   retryHandler,
 } from "./routes/dashboard";
@@ -126,6 +127,7 @@ export function createApp(): Application {
   app.get("/api/system/status", systemStatusHandler as any);
   app.get("/api/stats", statsHandler as any);
   app.get("/api/content/:id", contentHandler as any);
+  app.get("/api/content/pending", contentPendingHandler as any);
   app.post("/api/items/:id/generate", generateHandler as any);
   app.post("/api/items/:id/retry", retryHandler as any);
 

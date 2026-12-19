@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { prisma } from "../lib/db";
+import { GeneratedContentStatus } from "@prisma/client";
 import { livePublishAllowed } from "../services/publish";
 import { GenerationService } from "../ai/service";
 import { writeAuditLog } from "../services/auditLog";
@@ -83,6 +84,26 @@ export async function contentHandler(req: any, res: any) {
   });
   if (!content) return res.status(404).json({ error: "Content not found" });
   return res.json(content);
+}
+
+export async function contentPendingHandler(req: any, res: any) {
+  const user = (req as any).user;
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+  const { siteId } = req.query;
+  if (!siteId) return res.status(400).json({ error: "siteId is required" });
+  const contents = await prisma.generatedContent.findMany({
+    where: {
+      status: GeneratedContentStatus.VALID,
+      item: { siteId, site: { workspaceId: user.workspaceId } },
+    },
+    select: {
+      id: true, itemId: true, version: true, provider: true, model: true, fields: true,
+      status: true, createdAt: true,
+      item: { select: { id: true, externalId: true, title: true, status: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+  return res.json(contents);
 }
 
 const generateBody = z.object({
