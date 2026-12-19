@@ -109,7 +109,8 @@ async function buildConnectorForSite(siteId: string): Promise<{ site: any; conne
     where: { id: siteId },
     select: {
       id: true, workspaceId: true, name: true, baseUrl: true, platform: true,
-      rateLimitPerMin: true, concurrency: true, encryptedCredentials: true, status: true,
+      seoPlugin: true, rateLimitPerMin: true, concurrency: true,
+      encryptedCredentials: true, status: true,
     },
   });
   if (!site) {
@@ -130,6 +131,7 @@ async function buildConnectorForSite(siteId: string): Promise<{ site: any; conne
     baseUrl: site.baseUrl,
     rateLimitPerMin: site.rateLimitPerMin,
     concurrency: site.concurrency,
+    seoPlugin: site.seoPlugin,
   }, credentials);
 
   return { site, connector, credentials };
@@ -264,7 +266,7 @@ export async function importListingHandler(req: any, res: any) {
   try {
     site = await prisma.site.findUnique({
       where: { id },
-      select: { id: true, workspaceId: true, platform: true, encryptedCredentials: true, rateLimitPerMin: true, concurrency: true, baseUrl: true },
+      select: { id: true, workspaceId: true, platform: true, seoPlugin: true, encryptedCredentials: true, rateLimitPerMin: true, concurrency: true, baseUrl: true },
     });
   } catch {
     return res.status(404).json({ error: "Site not found" });
@@ -521,7 +523,7 @@ export async function fetchItemHandler(req: any, res: any) {
 
   const item = await prisma.item.findFirst({
     where: { id },
-    include: { site: { select: { id: true, workspaceId: true, encryptedCredentials: true, platform: true, rateLimitPerMin: true, concurrency: true, baseUrl: true } } },
+    include: { site: { select: { id: true, workspaceId: true, encryptedCredentials: true, platform: true, seoPlugin: true, rateLimitPerMin: true, concurrency: true, baseUrl: true } } },
   });
   if (!item || !requireWorkspace(item.site.workspaceId, user.workspaceId)) {
     return res.status(404).json({ error: "Item not found" });
@@ -541,6 +543,7 @@ export async function fetchItemHandler(req: any, res: any) {
     baseUrl: item.site.baseUrl,
     rateLimitPerMin: item.site.rateLimitPerMin,
     concurrency: item.site.concurrency,
+    seoPlugin: item.site.seoPlugin,
   }, credentials);
 
   try {

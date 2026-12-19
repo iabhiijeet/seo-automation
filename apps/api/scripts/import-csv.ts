@@ -120,7 +120,7 @@ async function main() {
   const site = await prisma.site.findUnique({
     where: { id: siteId },
     select: {
-      id: true, name: true, baseUrl: true, platform: true,
+      id: true, name: true, baseUrl: true, platform: true, seoPlugin: true,
       rateLimitPerMin: true, concurrency: true, encryptedCredentials: true,
     },
   });
@@ -148,6 +148,8 @@ async function main() {
   const config: SiteConfig = {
     id: site.id,
     baseUrl: site.baseUrl,
+    platform: site.platform,
+    seoPlugin: site.seoPlugin,
     rateLimitPerMin: site.rateLimitPerMin,
     concurrency: site.concurrency,
   };

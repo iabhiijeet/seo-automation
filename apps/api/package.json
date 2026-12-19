@@ -13,13 +13,13 @@
     "test": "vitest run",
     "db:migrate": "prisma migrate dev",
     "db:generate": "prisma generate",
-    "db:seed": "tsx prisma/seed.ts",
+    "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "db:studio": "prisma studio",
-    "site:test": "tsx scripts/site-test.ts",
-    "import:all": "tsx scripts/import-all.ts",
-    "import:csv": "tsx scripts/import-csv.ts",
-    "site:counts": "tsx scripts/site-counts.ts",
-    "snapshot:fetch": "tsx scripts/snapshot-fetch.ts"
+    "site:test": "tsx --env-file-if-exists=.env scripts/site-test.ts",
+    "import:all": "tsx --env-file-if-exists=.env scripts/import-all.ts",
+    "import:csv": "tsx --env-file-if-exists=.env scripts/import-csv.ts",
+    "site:counts": "tsx --env-file-if-exists=.env scripts/site-counts.ts",
+    "snapshot:fetch": "tsx --env-file-if-exists=.env scripts/snapshot-fetch.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

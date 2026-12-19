@@ -511,6 +511,7 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
       name: true,
       baseUrl: true,
       platform: true,
+      seoPlugin: true,
       rateLimitPerMin: true,
       concurrency: true,
       encryptedCredentials: true,
@@ -543,6 +544,7 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
     baseUrl: site.baseUrl,
     rateLimitPerMin: site.rateLimitPerMin,
     concurrency: site.concurrency,
+    seoPlugin: site.seoPlugin,
   };
 
   let connector;

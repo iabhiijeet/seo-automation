@@ -7,19 +7,36 @@ import { ImportService } from "../src/services/import";
 const prisma = new PrismaClient();
 
 function parseArgs(args: string[]): { siteId: string; status?: string; limit?: number; resume?: boolean } {
-  const siteId = args.find((a) => !a.startsWith("--"));
+  let siteId: string | undefined;
+  let status: string | undefined;
+  let limit: number | undefined;
+  let resume = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--resume") {
+      resume = true;
+    } else if (arg === "--status") {
+      status = args[++i];
+    } else if (arg.startsWith("--status=")) {
+      status = arg.slice("--status=".length);
+    } else if (arg === "--limit") {
+      limit = Number(args[++i]);
+    } else if (arg.startsWith("--limit=")) {
+      limit = Number(arg.slice("--limit=".length));
+    } else if (!arg.startsWith("--") && !siteId) {
+      siteId = arg;
+    }
+  }
+
   if (!siteId) {
     console.error("Usage: npm run import:all -- <siteId> [--status publish] [--limit N] [--resume]");
     process.exit(1);
   }
-
-  const statusArg = args.find((a) => a.startsWith("--status="));
-  const status = statusArg ? statusArg.split("=")[1] : undefined;
-
-  const limitArg = args.find((a) => a.startsWith("--limit="));
-  const limit = limitArg ? Number(limitArg.split("=")[1]) : undefined;
-
-  const resume = args.includes("--resume");
+  if (limit !== undefined && (!Number.isFinite(limit) || limit < 1)) {
+    console.error("--limit must be a positive integer");
+    process.exit(1);
+  }
 
   return { siteId, status, limit, resume };
 }
@@ -31,7 +48,7 @@ async function main() {
   const site = await prisma.site.findUnique({
     where: { id: siteId },
     select: {
-      id: true, name: true, baseUrl: true, platform: true,
+      id: true, name: true, baseUrl: true, platform: true, seoPlugin: true,
       rateLimitPerMin: true, concurrency: true, encryptedCredentials: true,
     },
   });
@@ -59,6 +76,8 @@ async function main() {
   const config: SiteConfig = {
     id: site.id,
     baseUrl: site.baseUrl,
+    platform: site.platform,
+    seoPlugin: site.seoPlugin,
     rateLimitPerMin: site.rateLimitPerMin,
     concurrency: site.concurrency,
   };

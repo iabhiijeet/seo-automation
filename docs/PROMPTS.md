@@ -14,7 +14,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #7 | API and database | DONE (reconstructed) | [07-api-and-database.md](prompts/07-api-and-database.md) |
 | #8 | Crypto and auth | DONE (reconstructed) | [08-crypto-and-auth.md](prompts/08-crypto-and-auth.md) |
 | #9 | Connector interfaces | DONE (reconstructed) | [09-connector-interfaces.md](prompts/09-connector-interfaces.md) |
-| #10 | WooCommerce connector and Rank Math SeoAdapter | TODO — skipped; not built | — |
+| #10 | WooCommerce connector and Rank Math SeoAdapter | DONE | [10-woocommerce-connector-rank-math-seo-adapter.md](prompts/10-woocommerce-connector-rank-math-seo-adapter.md) |
 | #11 | Sites API | DONE (reconstructed) | [11-sites-api.md](prompts/11-sites-api.md) |
 | #12 | Import and snapshots | DONE (reconstructed) | [12-import-and-snapshots.md](prompts/12-import-and-snapshots.md) |
 | #13 | LLM provider abstraction | DONE (reconstructed) | [13-llm-provider-abstraction.md](prompts/13-llm-provider-abstraction.md) |

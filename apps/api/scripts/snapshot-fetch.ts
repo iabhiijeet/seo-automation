@@ -4,13 +4,33 @@ import { fetchAndSnapshot as fetchAndSnapshotHelper } from "../src/services/snap
 const prisma = new PrismaClient();
 
 function parseArgs(args: string[]): { itemId?: string; siteId?: string; limit?: number } {
-  const itemId = args.find((a) => a.startsWith("--item="))?.split("=")[1];
-  const siteId = args.find((a) => a.startsWith("--site="))?.split("=")[1];
-  const limitArg = args.find((a) => a.startsWith("--limit="));
-  const limit = limitArg ? Number(limitArg.split("=")[1]) : undefined;
+  let itemId: string | undefined;
+  let siteId: string | undefined;
+  let limit: number | undefined;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--item") {
+      itemId = args[++i];
+    } else if (arg.startsWith("--item=")) {
+      itemId = arg.slice("--item=".length);
+    } else if (arg === "--site") {
+      siteId = args[++i];
+    } else if (arg.startsWith("--site=")) {
+      siteId = arg.slice("--site=".length);
+    } else if (arg === "--limit") {
+      limit = Number(args[++i]);
+    } else if (arg.startsWith("--limit=")) {
+      limit = Number(arg.slice("--limit=".length));
+    }
+  }
 
   if (!itemId && !siteId) {
     console.error("Usage: npm run snapshot:fetch -- --item <itemId> | --site <siteId> [--limit N]");
+    process.exit(1);
+  }
+  if (limit !== undefined && (!Number.isFinite(limit) || limit < 1)) {
+    console.error("--limit must be a positive integer");
     process.exit(1);
   }
 
@@ -22,26 +42,17 @@ async function main() {
   const { itemId, siteId, limit } = parseArgs(args);
 
   if (siteId) {
-    const items = await prisma.item.findMany({
-      where: { siteId },
-      select: { id: true, status: true },
-      orderBy: { updatedAt: "asc" },
-      take: limit,
-    });
-
-    const noSnapshot = await prisma.item.findMany({
+    const candidates = await prisma.item.findMany({
       where: { siteId },
       select: { id: true },
-      orderBy: { updatedAt: "asc" },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: limit,
     });
 
-    // Filter to items without snapshots
     const itemsWithoutSnapshot: string[] = [];
-    for (const item of noSnapshot) {
-      const existing = await prisma.snapshot.findFirst({ where: { itemId: item.id } });
-      if (!existing) itemsWithoutSnapshot.push(item.id);
-      if (limit && itemsWithoutSnapshot.length >= limit) break;
+    for (const candidate of candidates) {
+      const existing = await prisma.snapshot.findFirst({ where: { itemId: candidate.id } });
+      if (!existing) itemsWithoutSnapshot.push(candidate.id);
     }
 
     console.log(`Snapshot fetch for site ${siteId}: ${itemsWithoutSnapshot.length} items without snapshots`);

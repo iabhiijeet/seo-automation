@@ -1,6 +1,7 @@
 import type { Connector, SiteConfig, ConnectorCredentials } from "./types";
 import type { Capabilities, ItemPatch, ItemRef, NormalizedItem, DryRunResult, ImageRef } from "@siteseo/shared";
 import { NotFoundError } from "./errors";
+import { WooCommerceConnector } from "./woocommerce";
 
 export class ConnectorRegistry {
   private readonly connectors = new Map<string, (config: SiteConfig, credentials: ConnectorCredentials) => Connector>();
@@ -14,7 +15,11 @@ export class ConnectorRegistry {
     if (!factory) {
       throw new Error(`Unknown or unregistered platform: "${platform}"`);
     }
-    return factory(config, credentials);
+    const runtimeConfig: SiteConfig = {
+      ...config,
+      platform: config.platform ?? platform,
+    };
+    return factory(runtimeConfig, credentials);
   }
 
   isRegistered(platform: string): boolean {
@@ -27,3 +32,10 @@ export class ConnectorRegistry {
 }
 
 export const defaultRegistry = new ConnectorRegistry();
+
+// Registered platform connectors. Connector implementations are stateless
+// factories; credentials are decrypted by the service layer and passed in.
+defaultRegistry.register(
+  "WOOCOMMERCE",
+  (config, credentials) => new WooCommerceConnector(config, credentials)
+);

@@ -32,7 +32,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, oversized raw truncation). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
-- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. (BUILT — Prompt #9)
+- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); WordPress/Shopify/GENERIC remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
 - `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
@@ -42,13 +42,13 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/globalSetup.ts` creates the `_test` database if missing and runs `prisma migrate deploy` against it.
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) after every test.
-- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 9 test files, 136 passed, 2 skipped (138 total).
+- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 10 test files, 153 passed, 2 skipped (155 total).
 
 ## Components (planned)
 
 - Workspace, User, Site — multi-tenancy. (BUILT in schema)
-- Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (BUILT — Prompt #9: interfaces and infrastructure only, no real platform implementations yet)
-- SeoAdapter — Rank Math / Yoast / native. (BUILT — Prompt #9: interface defined, no implementations yet)
+- Connector — platform adapter (WooCommerce, WordPress, Shopify, generic). Declares write allow-list. Never touches slug, price, stock, SKU, images, categories. (BUILT — Prompt #9 interfaces + Prompt #10 WooCommerce connector and Rank Math SeoAdapter; `WOOCOMMERCE` registered in ConnectorRegistry)
+- SeoAdapter — Rank Math / Yoast / native. (BUILT — Prompt #9 interface; Prompt #10 RankMathSeoAdapter implementation)
 - ContentType — defines output fields, limits, rules. (BUILT in schema)
 - Item — reference to an external record. (BUILT in schema)
 - Snapshot — original content before overwrite. (BUILT in schema)

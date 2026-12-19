@@ -45,9 +45,9 @@ describe("ConnectorRegistry", () => {
     expect(registry.getRegisteredPlatforms()).not.toContain("unknown");
   });
 
-  it("defaultRegistry is empty initially", () => {
-    import("../registry.js").then(({ defaultRegistry }) => {
-      expect(defaultRegistry.isRegistered("fake")).toBe(false);
-    });
+  it("defaultRegistry registers the real WooCommerce connector", async () => {
+    const { defaultRegistry } = await import("../registry.js");
+    expect(defaultRegistry.isRegistered("fake")).toBe(false);
+    expect(defaultRegistry.isRegistered("WOOCOMMERCE")).toBe(true);
   });
 });

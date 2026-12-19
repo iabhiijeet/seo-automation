@@ -12,7 +12,7 @@
 | 7 | API and database | DONE | 2026-12-18 | 3c10648 | Express API, Prisma schema, migration, health endpoint |
 | 8 | Crypto and auth | DONE | 2026-12-18 | 3ab4653 | Crypto, auth, JWT, RBAC, CSRF, rate limiting |
 | 9 | Connector interfaces | DONE | 2026-12-18 | cbb6b4e | Connector interfaces, BaseConnector, registry, FakeConnector, tests |
-| 10 | WooCommerce connector and Rank Math SeoAdapter | TODO | | | skipped; not built |
+| 10 | WooCommerce connector and Rank Math SeoAdapter | DONE | 2026-12-19 | ec73d50 | WooCommerceConnector + RankMathSeoAdapter implemented; WOOCOMMERCE registered in ConnectorRegistry; site:test / /api/sites/:id/test / import:all / import:csv / site:counts / snapshot:fetch verified live against seeded fifozone.com site; --from-env kept; imageAlt capability only true when live users/me + media GET checks pass |
 | 11 | Sites API | DONE | 2026-12-18 | ac21bcf | Site CRUD, encrypted credentials, credentialStatus, test connection, AuditLog, seed, site:test CLI |
 | 12 | Import and snapshots | DONE | 2026-12-18 | d3b5e5f | ImportService (listing/CSV, cursor pagination, upsertItemRef), SnapshotService, item/import routes, CLI scripts, tests; tested with FakeConnector only — live verification after #10 |
 | 13 | LLM provider abstraction | DONE | 2026-12-18 | a0d7975 | LLMProvider interface, OpenAI-compatible/Anthropic/Gemini/Mock providers, withResilience, LlmCall model + migration, zod env config, tests |

@@ -8,7 +8,9 @@ const prisma = new PrismaClient();
 async function main() {
   const args = process.argv.slice(2);
   const fromEnv = args.includes("--from-env");
-  const siteIdArg = args.find((a) => !a.startsWith("--"));
+  const positional = args.filter((a) => !a.startsWith("--"));
+  const siteIdArg = positional[0];
+  const productIdArg = positional[1];
 
   if (fromEnv && siteIdArg) {
     console.error("Use either --from-env or <siteId>, not both");
@@ -16,7 +18,7 @@ async function main() {
   }
 
   if (!fromEnv && !siteIdArg) {
-    console.error("Usage: npm run site:test -- --from-env  OR  npm run site:test -- <siteId>");
+    console.error("Usage: npm run site:test -- --from-env  OR  npm run site:test -- <siteId> [productId]");
     process.exit(1);
   }
 
@@ -49,6 +51,8 @@ async function main() {
       const config: SiteConfig = {
         id: "from-env",
         baseUrl: url.origin,
+        platform: "WOOCOMMERCE",
+        seoPlugin: "RANKMATH",
         rateLimitPerMin: 30,
         concurrency: 2,
       };
@@ -70,6 +74,22 @@ async function main() {
         capabilities: connector.capabilities,
         writableFields: connector.writableFields,
       }, null, 2));
+
+      if (ok && productIdArg) {
+        const { item } = await connector.getItem(productIdArg);
+        console.log(JSON.stringify({
+          item: {
+            externalId: item.externalId,
+            title: item.title,
+            slug: item.slug,
+            url: item.url,
+            sku: item.sku,
+            seo: item.seo,
+            imageCount: item.images.length,
+            mainImage: item.images[0] ?? null,
+          },
+        }, null, 2));
+      }
     } catch (err) {
       console.error("Test failed:", err instanceof Error ? err.message : String(err));
       process.exit(1);
@@ -78,7 +98,7 @@ async function main() {
     const site = await prisma.site.findUnique({
       where: { id: siteIdArg },
       select: {
-        id: true, name: true, baseUrl: true, platform: true,
+        id: true, name: true, baseUrl: true, platform: true, seoPlugin: true,
         rateLimitPerMin: true, concurrency: true, encryptedCredentials: true,
       },
     });
@@ -109,6 +129,8 @@ async function main() {
     const config: SiteConfig = {
       id: site.id,
       baseUrl: site.baseUrl,
+      platform: site.platform,
+      seoPlugin: site.seoPlugin,
       rateLimitPerMin: site.rateLimitPerMin,
       concurrency: site.concurrency,
     };
@@ -127,6 +149,22 @@ async function main() {
         capabilities: connector.capabilities,
         writableFields: connector.writableFields,
       }, null, 2));
+
+      if (ok && productIdArg) {
+        const { item } = await connector.getItem(productIdArg);
+        console.log(JSON.stringify({
+          item: {
+            externalId: item.externalId,
+            title: item.title,
+            slug: item.slug,
+            url: item.url,
+            sku: item.sku,
+            seo: item.seo,
+            imageCount: item.images.length,
+            mainImage: item.images[0] ?? null,
+          },
+        }, null, 2));
+      }
     } catch (err) {
       console.error("Test failed:", err instanceof Error ? err.message : String(err));
       process.exit(1);

@@ -34,6 +34,7 @@ export class SnapshotService {
       baseUrl: site.baseUrl,
       rateLimitPerMin: site.rateLimitPerMin,
       concurrency: site.concurrency,
+      seoPlugin: site.seoPlugin,
     };
   }
 
@@ -53,7 +54,8 @@ export class SnapshotService {
       where: { id: item.siteId },
       select: {
         id: true, workspaceId: true, name: true, baseUrl: true, platform: true,
-        rateLimitPerMin: true, concurrency: true, encryptedCredentials: true, status: true,
+        seoPlugin: true, rateLimitPerMin: true, concurrency: true,
+        encryptedCredentials: true, status: true,
       },
     });
     if (!site) {
@@ -74,6 +76,7 @@ export class SnapshotService {
       baseUrl: site.baseUrl,
       rateLimitPerMin: site.rateLimitPerMin,
       concurrency: site.concurrency,
+      seoPlugin: site.seoPlugin,
     }, credentials);
 
     return new SnapshotService(itemId, item, site, connector, credentials);

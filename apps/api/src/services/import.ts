@@ -105,6 +105,7 @@ export class ImportService {
       baseUrl: site.baseUrl,
       rateLimitPerMin: site.rateLimitPerMin,
       concurrency: site.concurrency,
+      seoPlugin: site.seoPlugin,
     };
   }
 
@@ -113,7 +114,8 @@ export class ImportService {
       where: { id: siteId },
       select: {
         id: true, workspaceId: true, name: true, baseUrl: true, platform: true,
-        rateLimitPerMin: true, concurrency: true, encryptedCredentials: true, status: true,
+        seoPlugin: true, rateLimitPerMin: true, concurrency: true,
+        encryptedCredentials: true, status: true,
       },
     });
     if (!site) {
@@ -134,6 +136,7 @@ export class ImportService {
       baseUrl: site.baseUrl,
       rateLimitPerMin: site.rateLimitPerMin,
       concurrency: site.concurrency,
+      seoPlugin: site.seoPlugin,
     }, credentials);
 
     return new ImportService(siteId, site, connector, credentials);
@@ -173,7 +176,7 @@ export class ImportService {
   }
 
   async importFromListing(options: { status?: string; resume?: boolean; limit?: number }): Promise<ImportRunResult> {
-    const { resume = false, limit } = options;
+    const { resume = false, limit, status: statusFilter } = options;
 
     let importRun: any;
     let startCursor: string | null = null;
@@ -210,7 +213,11 @@ export class ImportService {
 
     try {
       while (!this.cancelled) {
-        const page = await this.connector.listItems(cursor, LISTING_PAGE_SIZE);
+        const page = await this.connector.listItems(
+          cursor,
+          LISTING_PAGE_SIZE,
+          statusFilter ? { status: statusFilter } : undefined
+        );
         const connectorNextCursor = page.nextCursor;
 
         let pageProcessed = 0;
@@ -242,15 +249,15 @@ export class ImportService {
         if (limitHit) break;
       }
 
-      const status = this.cancelled ? "CANCELLED" : "COMPLETED";
+      const runStatus = this.cancelled ? "CANCELLED" : "COMPLETED";
       await prisma.importRun.update({
         where: { id: importRun.id },
-        data: { status, finishedAt: new Date(), cursor },
+        data: { status: runStatus, finishedAt: new Date(), cursor },
       });
 
       return {
         importRunId: importRun.id,
-        status,
+        status: runStatus,
         source: "LISTING",
         imported,
         updated,
@@ -354,9 +361,9 @@ export class ImportService {
     const result: Record<string, number> = {};
 
     if (typeof this.connector.getTotals === "function") {
-      const totals = this.connector.getTotals();
+      const totals = await Promise.resolve(this.connector.getTotals());
       for (const status of statuses) {
-        result[status] = totals[status] ?? 0;
+        result[status] = Number(totals?.[status] ?? 0);
       }
       return result;
     }

@@ -2,7 +2,7 @@
 
 ## Current state
 
-Backend foundation with crypto, auth, connector interfaces, sites API, import/snapshots, LLM provider abstraction, and deterministic test infrastructure (Prompts #7–#9, #11–#13, #13.5). Express + TypeScript app with:
+Backend foundation with crypto, auth, connector interfaces, sites API, import/snapshots, LLM provider abstraction, and the WooCommerce connector with Rank Math SeoAdapter (Prompt #10 complete). Express + TypeScript app with:
 
 - `src/app.ts` — Express app: helmet, CORS (disabled by default), pino-http logging, JSON body limit (1MB), request-id middleware, cookie-parser, CSRF protection, auth middleware, routes, 404 handler, centralized error handler
 - `src/server.ts` — Starts server, fail-fast env validation, uncaught exception/unhandled rejection handlers
@@ -16,7 +16,7 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
 - `src/routes/import.ts` — GET/POST /api/items, GET/POST /api/items/:id, GET /api/items/:id/snapshot, POST /api/items/:id/fetch, POST /api/sites/:id/import/listing, GET /api/sites/:id/import/runs, GET /api/sites/:id/counts. (BUILT — Prompt #12)
 - `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
-- `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
+- `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit, status filter), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, raw truncation marker {_truncated, originalBytes, keptKeys, data}, normalized never truncated). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
 - `src/services/llm/` — LLM provider abstraction (BUILT — Prompt #13):
@@ -31,35 +31,22 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads ("v1:<keyId>:<iv>:<tag>:<ciphertext>"), encryptJson/decryptJson helpers
 - `src/lib/auth.ts` — bcrypt password hashing (cost 12), JWT HS256 sign/verify (userId, workspaceId, role only)
 - `src/lib/db.ts` — Prisma client singleton
-- `src/connectors/` — Connector layer (Prompt #9):
+- `src/connectors/` — Connector layer:
   - `errors.ts` — ConnectorError, AuthError, PermissionError, NotFoundError, RateLimitError, TransientError, ValidationError, ConflictError (stable codes, safe messages)
-  - `types.ts` — Connector interface, SiteConfig, ConnectorCredentials
-  - `base.ts` — BaseConnector abstract class: request helper (timeout, retries with exp backoff + jitter, Retry-After, token-bucket rate limiter, concurrency limiter, request logging with redaction, max response size), error mapping (401->AuthError, 403->PermissionError, 404->NotFoundError, 429->RateLimitError, 5xx/network->TransientError, other 4xx->ValidationError), assertWritable allow-list enforcement, doUpdateItem pattern, dry-run flag
-  - `registry.ts` — ConnectorRegistry with registration map, unknown platform rejection
-  - **No real platform connector or SeoAdapter implementations yet (Prompt #10 is next)**
+  - `types.ts` — Connector interface, SiteConfig, ConnectorCredentials, ListItemsOptions
+  - `base.ts` — BaseConnector abstract class: request helper (timeout, retries with exp backoff + jitter, Retry-After, token-bucket rate limiter, concurrency limiter, request logging with redaction, max response size), error mapping, assertWritable allow-list enforcement, doUpdateItem pattern, dry-run flag. Capabilities no longer flow through the concurrency limiter.
+  - `registry.ts` — ConnectorRegistry with registration map, unknown platform rejection. `WOOCOMMERCE` registered to `WooCommerceConnector`.
+  - `woocommerce.ts` — WooCommerceConnector (Prompt #10): wc/v3 consumer-key/secret auth for products, wp/v2 application-password auth for media. Reads products (list/get/resolve), writes descriptionHtml/shortDescription + Rank Math meta_data via seoAdapter, updates main image alt_text preserving the original description. `getTotals()` reads X-WP-Total per status.
+  - `seo/rank-math.ts` — RankMathSeoAdapter: reads/writes rank_math_title/rank_math_description/rank_math_focus_keyword via meta_data entries; `verifySeo` exact match.
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform (WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC). (BUILT — Prompt #9 and #11)
 - `prisma/schema.prisma` — Full data model with `@@unique([workspaceId, baseUrl])` on Site, ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
-- `prisma/migrations/20261218165412_init/` — Initial migration
-- `prisma/migrations/20261218175600_site_unique_baseurl/` — Site unique baseUrl fix
-- `prisma/migrations/20261218180000_import_run_and_snapshot_index/` — ImportRun model + Snapshot index migration
-- `prisma/migrations/20261218190000_llm_call/` — LlmCall model migration
-- `prisma/seed.ts` — Idempotent seed (creates workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD; seeds WooCommerce site from env vars)
+- `prisma/migrations/` — init, site unique baseUrl, import run + snapshot index, llm_call migrations
+- `prisma/seed.ts` — Idempotent seed (workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD; seeds WooCommerce site from WOOCOMMERCE_* / WP_* env vars)
 - `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
-- `apps/api/src/site-test.ts` — CLI script: `npm run site:test -- --from-env` or `npm run site:test -- <siteId>`
-- `apps/api/scripts/import-all.ts` — CLI: import all items from all sites via listing
-- `apps/api/scripts/import-csv.ts` — CLI: import items from a CSV file
-- `apps/api/scripts/site-counts.ts` — CLI: show item counts by status for a site
-- `apps/api/scripts/snapshot-fetch.ts` — CLI: fetch and snapshot a single item
-- `apps/api/src/test/` — Test infrastructure (Prompt #13.5):
-  - `testDatabaseUrl.ts` — resolves TEST_DATABASE_URL/DATABASE_URL/default `siteseo_test`; refuses any database name not ending in `_test`
-  - `globalSetup.ts` — creates the `_test` database if missing and runs `prisma migrate deploy` on it
-  - `setupEnv.ts` — single place setting all test env vars; forces DATABASE_URL to the `_test` database
-  - `setupCleanup.ts` — central `TRUNCATE ... RESTART IDENTITY CASCADE` of all tables after every test
-  - `vitest.config.ts` — setupFiles, globalSetup, `fileParallelism: false`, singleFork
-- `vitest` — **136 passed, 2 skipped (138 total), 9 test files, identical across 3 consecutive full runs**; 2 skipped: live WooCommerce test needs `LIVE_WOO_TEST=1`; live LLM smoke test needs `LLM_LIVE_TEST=1`
+- CLI scripts (`npm run site:test / import:all / import:csv / site:counts / snapshot:fetch`, all with `--env-file-if-exists=.env`): site:test supports `--from-env` or `<siteId> [productId]`; snapshot:fetch supports `--item` / `--site` / `--limit`
+- `apps/api/src/test/` — Test infrastructure (Prompt #13.5): testDatabaseUrl, globalSetup, setupEnv, setupCleanup, vitest.config
+- vitest — **153 passed | 2 skipped (155 total), 10 test files**; 2 skipped: live WooCommerce test needs `LIVE_WOO_TEST=1`; live LLM smoke test needs `LLM_LIVE_TEST=1`
 - npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio
-
-Feasibility scripts remain untouched and independent in `apps/api/scripts/` (`01`–`05`). Prompt #6 alt-text write evidence is recorded in `docs/FINDINGS.md` and `scripts/out/`.
 
 ## Testing (deterministic)
 
@@ -67,23 +54,37 @@ Feasibility scripts remain untouched and independent in `apps/api/scripts/` (`01
 - `vitest.globalSetup` creates the `_test` database if missing and applies Prisma migrations before tests run.
 - All test env vars are set once in `apps/api/src/test/setupEnv.ts`. Tests never reset the whole env object; tests that change an env var (e.g. `MASTER_KEY`, `LLM_PROVIDER`) restore it and never touch `DATABASE_URL`.
 - Tables are truncated centrally between tests (`setupCleanup.ts`); DB-backed test files run serially (`fileParallelism: false`, `singleFork: true`).
-- Run: `cd apps/api && npm test` (Postgres on 127.0.0.1:5434 must be up).
-- Current totals: **136 passed | 2 skipped (138 total), 9 test files** — verified on 3 consecutive full runs after Prompt #13.5.
+- Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test` (Postgres on 127.0.0.1:5434 must be up). The shell `DATABASE_URL` (dev database) is ignored by the vitest config in favor of the dedicated test database.
+- Current totals: **153 passed | 2 skipped (155 total), 10 test files** — the 2 skipped are gated on `LIVE_WOO_TEST=1` and `LLM_LIVE_TEST=1`.
+
+## Live verification against the seeded site (fifozone.com, Prompt #10)
+
+Dev `.env` holds real WooCommerce credentials for fifozone.com. After `npm run db:seed` the WooCommerce site is seeded (`cmxu86qrk0004yfe6i5rth1fm`). All commands below were run and passed; none writes to the live site (GET-only against fifozone.com; writes go only to the local dev DB):
+
+- `npm run site:test -- <siteId> 186782` → `ok: true`, `status: ACTIVE`, `capabilities.imageAlt: true` (live `wp/v2/users/me` 200 + media `186783` GET 200), product 186782 fetched with Rank Math SEO and main image ref 186783
+- `npm run site:counts -- <siteId>` → publish: 13599, draft: 0, private: 0, pending: 0 (matches FINDINGS.md)
+- `npm run import:all -- <siteId> --status publish --limit 20` → Status COMPLETED, 1 live listing page read, 20 items upserted locally
+- `npm run snapshot:fetch -- --site <siteId> --limit 3` (twice) → first run creates snapshots (`original: true`); second run reports `0 items without snapshots`; verified 0 items with snapshot count > 1, total snapshots 3 — no duplicate original snapshot
+
+## Live-test flags
+
+- `LIVE_WOO_TEST=1` enables the skipped live WooCommerce test in `src/__tests__/import.test.ts` ("Live test (skipped unless LIVE_WOO_TEST=1)"). It writes nothing to the site.
+- `LLM_LIVE_TEST=1` enables the skipped live LLM smoke test in `src/__tests__/llm.test.ts`.
+- Ad-hoc read-only live verification against the seeded site uses the CLI scripts above (`site:test`, `site:counts`, `snapshot:fetch`); no flag needed. `import:all` reads from the site and writes only to the local DB.
+- No command that writes to the live site (PUT/POST to wc/v3 or wp/v2) is run as part of verification; Prompt #6 alt-text write evidence remains in `docs/FINDINGS.md` (Verified) and `scripts/out/`.
 
 ## Last completed prompt
 
-Prompt #13.5: Stabilize tests and reconcile docs
+Prompt #10: WooCommerce connector and Rank Math SeoAdapter (commit recorded in PROGRESS.md).
 
 ## Next prompt to run
 
-Prompt #10: WooCommerce connector and Rank Math SeoAdapter (TODO — skipped; not built).
-
-**Note:** #12 import/counts/snapshot flows have only been tested with FakeConnector; they need live verification after #10.
+Prompt #14: AI (TODO).
 
 ## Open problems
 
-- Prompt #6 alt-text write test is DONE (evidence in FINDINGS.md Verified + `scripts/out/media-backup-186783-2026-12-18T13-05-39-532Z.json`). Open side effect: writing `alt_text` via `POST /wp/v2/media/{id}` also changed `description`; handle in connector. Public alt attribute was not visible due to LiteSpeed caching.
-- Prompt #10 not started: no WooCommerce connector, WordPress connector, Shopify connector, or Rank Math/Yoast/native SeoAdapter implementation yet. #12 flows need live verification after #10.
+- Prompt #6 alt-text write test is DONE (evidence in FINDINGS.md Verified + `scripts/out/media-backup-186783-2026-12-18T13-05-39-532Z.json`). Open side effect: writing `alt_text` via `POST /wp/v2/media/{id}` also changed `description`; connector preserves the original description in the write. Public alt attribute was not visible due to LiteSpeed caching.
+- #14 AI, #15 AI, #16–#22 Publishing/Dashboard, #23–#24 Queue and bulk, #25–#28 Hardening, #29–#31 More platforms are all TODO.
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
 - Empty value / deleted key behavior for Rank Math meta keys not tested.
 - WooCommerce bulk update limits for ~13,599 products (pagination, rate limits, batch endpoints).
@@ -100,37 +101,31 @@ docker compose up -d
 # 2. Copy env and configure
 cp apps/api/.env.example apps/api/.env
 # Edit apps/api/.env: set DATABASE_URL, REDIS_URL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY, etc.
+# For live checks against fifozone.com also set WOOCOMMERCE_URL, WOOCOMMERCE_CONSUMER_KEY, WOOCOMMERCE_CONSUMER_SECRET, WP_USERNAME, WP_APP_PASSWORD.
 
 # 3. Generate Prisma client and run migration
 cd apps/api
 npm run db:generate
 npm run db:migrate
 
-# 4. Seed database (creates workspace + admin user)
+# 4. Seed database (creates workspace + admin user; seeds WooCommerce site from env vars)
 npm run db:seed
 
 # 5. Start dev server
 npm run dev
 
 # 6. Run tests (uses dedicated siteseo_test DB; auto-creates DB + migrations)
-cd apps/api
-npm test
+TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test
 
 # 7. Typecheck
 npm run typecheck
 
 # Health endpoint: http://localhost:4000/health
 
-# Login with curl:
-curl -X POST http://localhost:4000/api/auth/login \
-  -H "X-Requested-With: ssa" \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"LongEnoughPass1!"}' \
-  -c cookies.txt
-
 # Test site connection (CLI):
 npm run site:test -- --from-env
 npm run site:test -- <siteId>
+npm run site:test -- <siteId> 186782
 
 # Create a site via API:
 curl -X POST http://localhost:4000/api/sites \
@@ -154,5 +149,5 @@ curl -X POST http://localhost:4000/api/items/<itemId>/fetch \
 ```
 
 Typecheck: `cd apps/api && npm run typecheck` (passes, exit 0)
-Lint: `cd apps/api && npm run lint` — real result: ESLint 10.17.0 fails with "couldn't find an eslint.config.* file"; the package script appends `|| true` so the command exits 0 while ESLint did not actually lint. No ESLint flat config exists yet.
-Tests: `cd apps/api && npm test` — 3 consecutive full runs: 9 test files passed each time, 136 passed, 2 skipped (138 total)
+Lint: `cd apps/api && npm run lint` — ESLint 10.17.0 reports "couldn't find an eslint.config.* file"; the package script appends `|| true` so the command exits 0 while ESLint did not actually lint. No ESLint flat config exists yet.
+Tests: `cd apps/api && TEST_DATABASE_URL=.../siteseo_test npm test` — 153 passed, 2 skipped (155 total), 10 test files

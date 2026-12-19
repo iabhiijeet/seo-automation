@@ -13,10 +13,16 @@ export interface SiteConfig {
   baseUrl: string;
   rateLimitPerMin: number;
   concurrency: number;
+  platform?: string;
+  seoPlugin?: string;
 }
 
 export interface ConnectorCredentials {
   [key: string]: string;
+}
+
+export interface ListItemsOptions {
+  status?: string;
 }
 
 export interface Connector {
@@ -26,7 +32,11 @@ export interface Connector {
   readonly dryRun: boolean;
 
   testConnection(): Promise<boolean>;
-  listItems(cursor?: string, pageSize?: number): Promise<{ items: ItemRef[]; nextCursor?: string }>;
+  listItems(
+    cursor?: string,
+    pageSize?: number,
+    options?: ListItemsOptions
+  ): Promise<{ items: ItemRef[]; nextCursor?: string }>;
   getItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }>;
   resolveItem(urlOrSlugOrId: string): Promise<ItemRef | { kind: "notFound"; reason: string }>;
   updateItem(externalId: string, patch: ItemPatch): Promise<void | DryRunResult>;

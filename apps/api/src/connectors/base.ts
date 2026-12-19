@@ -6,7 +6,7 @@ import type {
   ItemRef,
   NormalizedItem,
 } from "@siteseo/shared";
-import type { Connector, ConnectorCredentials, SiteConfig } from "./types";
+import type { Connector, ConnectorCredentials, ListItemsOptions, SiteConfig } from "./types";
 import {
   AuthError,
   ConnectorError,
@@ -117,7 +117,7 @@ export abstract class BaseConnector implements Connector {
   readonly dryRun: boolean;
 
   protected readonly config: SiteConfig;
-  private readonly credentials: ConnectorCredentials;
+  protected readonly credentials: ConnectorCredentials;
   private readonly fetchFn: typeof fetch;
   private readonly maxResponseSize: number;
   private readonly maxAttempts: number;
@@ -138,7 +138,7 @@ export abstract class BaseConnector implements Connector {
       dryRun?: boolean;
     } = {}
   ) {
-    this.platform = config.id;
+    this.platform = config.platform ?? config.id;
     this.config = config;
     this.credentials = credentials;
     this.fetchFn = options.fetchFn ?? (globalThis.fetch as typeof fetch);
@@ -159,7 +159,8 @@ export abstract class BaseConnector implements Connector {
   protected abstract doTestConnection(): Promise<boolean>;
   protected abstract doListItems(
     cursor?: string,
-    pageSize?: number
+    pageSize?: number,
+    options?: ListItemsOptions
   ): Promise<{ items: ItemRef[]; nextCursor?: string }>;
   protected abstract doGetItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }>;
   protected abstract doResolveItem(
@@ -179,21 +180,25 @@ export abstract class BaseConnector implements Connector {
   }
 
   async testConnection(): Promise<boolean> {
-    return this.concurrencyLimiter.run(() => this.doTestConnection());
+    return this.doTestConnection();
   }
 
-  async listItems(cursor?: string, pageSize?: number): Promise<{ items: ItemRef[]; nextCursor?: string }> {
-    return this.concurrencyLimiter.run(() => this.doListItems(cursor, pageSize));
+  async listItems(
+    cursor?: string,
+    pageSize?: number,
+    options?: ListItemsOptions
+  ): Promise<{ items: ItemRef[]; nextCursor?: string }> {
+    return this.doListItems(cursor, pageSize, options);
   }
 
   async getItem(externalId: string): Promise<{ item: NormalizedItem; raw: unknown }> {
-    return this.concurrencyLimiter.run(() => this.doGetItem(externalId));
+    return this.doGetItem(externalId);
   }
 
   async resolveItem(
     urlOrSlugOrId: string
   ): Promise<ItemRef | { kind: "notFound"; reason: string }> {
-    return this.concurrencyLimiter.run(() => this.doResolveItem(urlOrSlugOrId));
+    return this.doResolveItem(urlOrSlugOrId);
   }
 
   async updateItem(externalId: string, patch: ItemPatch): Promise<void | DryRunResult> {
@@ -210,7 +215,7 @@ export abstract class BaseConnector implements Connector {
       };
     }
 
-    return this.concurrencyLimiter.run(() => this.doUpdateItem(externalId, patch));
+    return this.doUpdateItem(externalId, patch);
   }
 
   getMainImage(item: NormalizedItem): ImageRef | null {
@@ -229,7 +234,7 @@ export abstract class BaseConnector implements Connector {
       };
     }
 
-    return this.concurrencyLimiter.run(() => this.doUpdateImageAlt(imageRef, alt));
+    return this.doUpdateImageAlt(imageRef, alt);
   }
 
   protected async request(input: HttpRequestInput): Promise<HttpResponse> {
