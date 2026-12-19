@@ -7,7 +7,16 @@ export type { ItemRef } from "./types";
 export type { ImageRef } from "./types";
 export type { SeoAdapter } from "./types";
 export type { DryRunResult } from "./types";
-export { itemPatchSchema, validateItemPatch, type ItemPatchInput } from "./schemas";
+export {
+  itemPatchSchema,
+  validateItemPatch,
+  type ItemPatchInput,
+} from "./schemas";
+export {
+  aiGenerationOutputSchema,
+  validateAiGenerationOutput,
+  type AiGenerationOutput,
+} from "./ai";
 export type {
   WooCommerceCredentials,
   WordPressCredentials,

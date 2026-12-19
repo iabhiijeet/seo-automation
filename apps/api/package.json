@@ -19,7 +19,9 @@
     "import:all": "tsx --env-file-if-exists=.env scripts/import-all.ts",
     "import:csv": "tsx --env-file-if-exists=.env scripts/import-csv.ts",
     "site:counts": "tsx --env-file-if-exists=.env scripts/site-counts.ts",
-    "snapshot:fetch": "tsx --env-file-if-exists=.env scripts/snapshot-fetch.ts"
+    "snapshot:fetch": "tsx --env-file-if-exists=.env scripts/snapshot-fetch.ts",
+    "ai:generate": "tsx --env-file-if-exists=.env scripts/ai-generate.ts",
+    "ai:batch": "tsx --env-file-if-exists=.env scripts/ai-batch.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",

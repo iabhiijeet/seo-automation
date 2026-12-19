@@ -17,7 +17,7 @@
 | 12 | Import and snapshots | DONE | 2026-12-18 | d3b5e5f | ImportService (listing/CSV, cursor pagination, upsertItemRef), SnapshotService, item/import routes, CLI scripts, tests; tested with FakeConnector only — live verification after #10 |
 | 13 | LLM provider abstraction | DONE | 2026-12-18 | a0d7975 | LLMProvider interface, OpenAI-compatible/Anthropic/Gemini/Mock providers, withResilience, LlmCall model + migration, zod env config, tests |
 | 13.5 | Stabilize tests and reconcile docs | DONE | 2026-12-19 | (this commit) | dedicated siteseo_test DB forced by tests, single-place test env, globalSetup migrations, central TRUNCATE cleanup, serial DB tests; docs/prompts + PROMPTS.md; full suite 3x 136 passed / 2 skipped |
-| 14 | AI | TODO | | | |
+| 14 | AI content generation layer | DONE | 2026-12-19 | (this commit) | Generation model (GenerationsStatus QUEUED/RUNNING/NEEDS_REVIEW/FAILED), inputBuilder, templates, validators, queue, service with idempotency + dry-run, ai:generate / ai:batch CLI scripts, MockProvider default response, 21 AI tests pass; full suite 174 passed | 2 skipped |
 | 15 | AI | TODO | | | |
 | 16 | Publishing | TODO | | | |
 | 17 | Publishing | TODO | | | |

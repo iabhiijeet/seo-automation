@@ -28,6 +28,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting, AuditLog writing. (BUILT — Prompt #8)
 - `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
 - `src/routes/import.ts` — GET/POST /api/items, GET/POST /api/items/:id, GET /api/items/:id/snapshot, POST /api/items/:id/fetch, POST /api/sites/:id/import/listing, GET /api/sites/:id/import/runs, GET /api/sites/:id/counts. (BUILT — Prompt #12)
+- `src/ai/` — AI content generation layer (Prompt #14): `types.ts` (GenerationStatus, SiteAIConfig, ProductSnapshotData, InternalLink, GenerationResult, DryRunResult), `templates.ts` (AI_PROMPT_VERSION, baseSystemPrompt, categorySectionHints, buildUserPrompt), `inputBuilder.ts` (strips prices/offers/nav/footer HTML noise; builds system+user prompts), `validators.ts` (title/meta length, primary-keyword-in-title, HTML allowlist, link allowlist, risky claims, numbers check), `queue.ts` (BullMQ GenerationQueue + waitForGeneration), `service.ts` (GenerationService: idempotency via inputHash, QUEUED→RUNNING→LLM→validate→NEEDS_REVIEW/FAILED, persists to Prisma Generation table). CLI scripts `scripts/ai-generate.ts` and `scripts/ai-batch.ts`. (BUILT — Prompt #14)
 - `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, oversized raw truncation). (BUILT — Prompt #12)
@@ -60,7 +61,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 ## Item lifecycle
 
 1. Import item from site via connector. (BUILT — Prompt #12: ImportService, listing/CSV import)
-2. Generate SEO content via LLM + PromptTemplate (PLANNED)
+2. Generate SEO content via LLM + PromptTemplate (BUILT — Prompt #14: GenerationService, validators, idempotency, dry-run; output saved as NEEDS_REVIEW draft, never written to live site)
 3. Human review and approval (PLANNED)
 4. Snapshot original content before overwrite. (BUILT — Prompt #12: SnapshotService, fetchAndSnapshot)
 5. Publish via connector (PLANNED)
@@ -73,7 +74,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - WordPress REST API — core index `/wp-json/` public (200, no auth). `wp/v2/users/me` returns 200 with valid app password (user ID 53). Media attachment write `POST /wp/v2/media/{id}` Verified (alt_text write + restore PASS). Side effect: `description` auto-updated from alt/title. PLANNED.
 - Shopify Admin API (PLANNED — see FINDINGS.md).
 - Rank Math / Yoast / native SeoAdapter — Rank Math SEO data confirmed in WooCommerce product `meta_data` (6 keys). Write path Verified via WooCommerce product `meta_data` PUT (rank_math_title, rank_math_description, rank_math_focus_keyword all writable, public page reflects changes, no side effects). See FINDINGS.md.
-- LLM provider (PLANNED)
+- LLM provider (BUILT — Prompt #13 provider abstraction; Prompt #14 AI generation layer builds on it)
 - BullMQ + Redis for queue and bulk (PLANNED, later)
 
 ## Security

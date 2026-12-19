@@ -19,6 +19,7 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit, status filter), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, raw truncation marker {_truncated, originalBytes, keptKeys, data}, normalized never truncated). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
+- `src/ai/` — AI content generation layer (Prompt #14): `types.ts`, `templates.ts`, `inputBuilder.ts`, `validators.ts`, `queue.ts`, `service.ts`. GenerationService: idempotency via inputHash, QUEUED→RUNNING→LLM→validate→NEEDS_REVIEW/FAILED, persists to Prisma Generation table (never writes to live site). CLI: `npm run ai:generate -- <siteId> <productId> [--dry-run] [--force]` and `npm run ai:batch -- <siteId> [--limit N] [--status publish]`.
 - `src/services/llm/` — LLM provider abstraction (BUILT — Prompt #13):
   - `types.ts` — LLMProvider interface, LLMRequest, LLMResponse, LLMProviderConfig types
   - `errors.ts` — LLMError with retryable flag, classifyHttpError helper
@@ -43,9 +44,9 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - `prisma/migrations/` — init, site unique baseUrl, import run + snapshot index, llm_call migrations
 - `prisma/seed.ts` — Idempotent seed (workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD; seeds WooCommerce site from WOOCOMMERCE_* / WP_* env vars)
 - `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
-- CLI scripts (`npm run site:test / import:all / import:csv / site:counts / snapshot:fetch`, all with `--env-file-if-exists=.env`): site:test supports `--from-env` or `<siteId> [productId]`; snapshot:fetch supports `--item` / `--site` / `--limit`
+- CLI scripts (`npm run site:test / import:all / import:csv / site:counts / snapshot:fetch / ai:generate / ai:batch`, all with `--env-file-if-exists=.env`): site:test supports `--from-env` or `<siteId> [productId]`; snapshot:fetch supports `--item` / `--site` / `--limit`; ai:generate supports `<siteId> <productId> [--dry-run] [--force]`; ai:batch supports `<siteId> [--limit N] [--status publish]`.
 - `apps/api/src/test/` — Test infrastructure (Prompt #13.5): testDatabaseUrl, globalSetup, setupEnv, setupCleanup, vitest.config
-- vitest — **153 passed | 2 skipped (155 total), 10 test files**; 2 skipped: live WooCommerce test needs `LIVE_WOO_TEST=1`; live LLM smoke test needs `LLM_LIVE_TEST=1`
+- vitest — **174 passed | 2 skipped (176 total), 13 test files**; 2 skipped: live WooCommerce test needs `LIVE_WOO_TEST=1`; live LLM smoke test needs `LLM_LIVE_TEST=1`
 - npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio
 
 ## Testing (deterministic)

@@ -1,5 +1,4 @@
 import { LLMProvider, LLMRequest, LLMResponse } from "../types";
-import { LLMError } from "../errors";
 
 type MockResponse = {
   text?: string;
@@ -8,6 +7,27 @@ type MockResponse = {
   latencyMs?: number;
   fail?: Error;
 };
+
+const DEFAULT_MOCK_TEXT = JSON.stringify({
+  seoTitle: "Mock Product SEO Title",
+  metaDescription: "Mock meta description for the product.",
+  primaryKeyword: "mock product",
+  secondaryKeywords: ["mock", "product"],
+  longTailQueries: ["mock product buy", "mock product review"],
+  descriptionHtml: "<p>Mock product description.</p>",
+  shortDescriptionHtml: "<p>Short mock description.</p>",
+  imageAlt: "Mock product image",
+  faqs: [{ question: "Is this a mock?", answer: "Yes." }],
+  qa: {
+    category: "mock",
+    searchIntent: "informational",
+    sourcesUsed: [],
+    linksUsed: [],
+    linksExcluded: [],
+    unverified: [],
+    needsHumanReview: ["mock provider used"],
+  },
+});
 
 export class MockProvider implements LLMProvider {
   readonly name = "mock";
@@ -37,12 +57,10 @@ export class MockProvider implements LLMProvider {
   async generate(req: LLMRequest): Promise<LLMResponse> {
     this.callHistory.push(req);
 
-    if (this.responses.length === 0) {
-      throw new LLMError("No mock responses configured", { retryable: false });
-    }
-
-    const index = Math.min(this.callCount, this.responses.length - 1);
-    const response = this.responses[index];
+    const response =
+      this.responses.length > 0
+        ? this.responses[Math.min(this.callCount, this.responses.length - 1)]
+        : { text: DEFAULT_MOCK_TEXT };
     this.callCount++;
 
     if (response.fail) {
@@ -50,7 +68,7 @@ export class MockProvider implements LLMProvider {
     }
 
     return {
-      text: response.text ?? `mock response ${this.callCount}`,
+      text: response.text ?? `mock response ${this.callCount + 1}`,
       usage: response.usage ?? { inputTokens: 10, outputTokens: 5 },
       model: response.model ?? "mock-model",
       provider: "mock",

@@ -49,9 +49,11 @@ describe("LLM Provider Abstraction", () => {
       expect(mock.getCallHistory()).toHaveLength(2);
     });
 
-    it("throws when no responses configured", async () => {
+    it("returns a default mock response when none configured", async () => {
       const mock = new MockProvider([]);
-      await expect(mock.generate({ prompt: "p", purpose: "test" })).rejects.toThrow(LLMError);
+      const res = await mock.generate({ prompt: "p", purpose: "test" });
+      expect(res.text).toBeTruthy();
+      expect(mock.getCallHistory()).toHaveLength(1);
     });
   });
 

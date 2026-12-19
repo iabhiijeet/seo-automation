@@ -19,7 +19,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #12 | Import and snapshots | DONE (reconstructed) | [12-import-and-snapshots.md](prompts/12-import-and-snapshots.md) |
 | #13 | LLM provider abstraction | DONE (reconstructed) | [13-llm-provider-abstraction.md](prompts/13-llm-provider-abstraction.md) |
 | #13.5 | Stabilize tests and reconcile docs | DONE | [13.5-stabilize-tests-and-reconcile-docs.md](prompts/13.5-stabilize-tests-and-reconcile-docs.md) |
-| #14 | AI | TODO | — |
+| #14 | AI | IN PROGRESS | [14-ai-content-generation-layer.md](prompts/14-ai-content-generation-layer.md) |
 | #15 | AI | TODO | — |
 | #16 | Publishing | TODO | — |
 | #17 | Publishing | TODO | — |
