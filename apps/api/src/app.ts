@@ -42,6 +42,13 @@ import {
   fetchItemHandler,
 } from "./routes/import";
 import { exportHandler, importGenericHandler } from "./routes/generic";
+import {
+  systemStatusHandler,
+  statsHandler,
+  contentHandler,
+  generateHandler,
+  retryHandler,
+} from "./routes/dashboard";
 
 export function createApp(): Application {
   const app = express() as unknown as Application & { use: (arg: any) => void };
@@ -114,6 +121,13 @@ export function createApp(): Application {
   app.post("/api/items/:id/publish", publishHandler as any);
   app.post("/api/items/:id/rollback", rollbackHandler as any);
   app.get("/api/items/:id/history", historyHandler as any);
+
+  // Dashboard / system / generate / retry (Prompts #18–#22)
+  app.get("/api/system/status", systemStatusHandler as any);
+  app.get("/api/stats", statsHandler as any);
+  app.get("/api/content/:id", contentHandler as any);
+  app.post("/api/items/:id/generate", generateHandler as any);
+  app.post("/api/items/:id/retry", retryHandler as any);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

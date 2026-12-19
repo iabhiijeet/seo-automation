@@ -576,6 +576,14 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
     data: { status: result.status },
   });
 
+  const caps = (result.capabilities ?? { read: false, write: false, seo: false, imageAlt: false }) as Record<string, boolean>;
+  const capabilitiesDetail = (["read", "write", "seo", "imageAlt"] as const).map((name) => {
+    if (caps[name] === true) return { name, status: "ok", detail: "Supported and verified." };
+    if (result.error) return { name, status: "failed", detail: result.error };
+    if (name === "imageAlt") return { name, status: "skipped", detail: "Image alt write is not available on this connector/site." };
+    return { name, status: "unverified", detail: `Capability "${name}" not reported by the connector.` };
+  });
+
   await writeAuditLog(
     user.workspaceId,
     user.id,
@@ -592,6 +600,7 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
     status: result.status,
     ok: result.ok,
     capabilities: result.capabilities,
+    capabilitiesDetail,
     writableFields: result.writableFields,
     ...(result.error && { error: result.error }),
   });
