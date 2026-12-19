@@ -34,13 +34,14 @@ export class FakeConnector extends BaseConnector {
   private readonly failOnExternalId?: string;
   private readonly failOnTestConnection: boolean;
   private readonly failOnGetItem?: string;
-  private readonly failOnUpdateItem?: string;
+  private failOnUpdateItem?: string;
   private readonly failOnUpdateImageAlt?: string;
   private readonly failOnListItems?: boolean;
   readonly updateCalls: Array<{ externalId: string; patch: ItemPatch }>;
   readonly updateImageAltCalls: Array<{ imageRef: ImageRef; alt: string }>;
   readonly totals: Record<string, number>;
   readonly listItemsCalls: Array<{ cursor?: string | undefined; pageSize?: number | undefined }>;
+  readonly isFake = true;
 
   constructor(
     config: SiteConfig,
@@ -175,5 +176,9 @@ export class FakeConnector extends BaseConnector {
 
   testAssertWritable(patch: ItemPatch): void {
     this.assertWritable(patch);
+  }
+
+  setFailOnUpdateItem(externalId: string | undefined): void {
+    this.failOnUpdateItem = externalId;
   }
 }

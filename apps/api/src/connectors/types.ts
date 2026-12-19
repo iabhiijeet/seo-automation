@@ -46,6 +46,8 @@ export interface Connector {
   resolveItem(urlOrSlugOrId: string): Promise<ResolveResult>;
   /** Optional; defaults to "same host as config.baseUrl" when not implemented. */
   isInternalItemUrl?(url: string): Promise<boolean>;
+  /** Test double marker; bypasses the live-publish ALLOW_LIVE_PUBLISH guard. */
+  readonly isFake?: boolean;
   updateItem(externalId: string, patch: ItemPatch): Promise<void | DryRunResult>;
   getMainImage(item: NormalizedItem): ImageRef | null;
   updateImageAlt(imageRef: ImageRef, alt: string): Promise<void | DryRunResult>;

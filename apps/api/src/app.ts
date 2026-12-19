@@ -14,6 +14,14 @@ import {
   patchLinkHandler,
   putLinksHandler,
 } from "./routes/links";
+import {
+  approveHandler,
+  rejectHandler,
+  editHandler,
+  publishHandler,
+  rollbackHandler,
+  historyHandler,
+} from "./routes/publish";
 import { loginHandler, logoutHandler, meHandler } from "./routes/auth";
 import {
   createSiteHandler,
@@ -95,6 +103,14 @@ export function createApp(): Application {
   app.post("/api/items/:id/links", putLinksHandler as any);
   app.post("/api/items/:id/links/resolve", resolveLinksHandler as any);
   app.patch("/api/items/:id/links/:linkId", patchLinkHandler as any);
+
+  // Approve / publish / verify / rollback (Prompt #16)
+  app.post("/api/content/:id/approve", approveHandler as any);
+  app.post("/api/content/:id/reject", rejectHandler as any);
+  app.patch("/api/content/:id", editHandler as any);
+  app.post("/api/items/:id/publish", publishHandler as any);
+  app.post("/api/items/:id/rollback", rollbackHandler as any);
+  app.get("/api/items/:id/history", historyHandler as any);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

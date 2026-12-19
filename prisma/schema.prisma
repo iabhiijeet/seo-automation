@@ -108,6 +108,7 @@ model Site {
   rateLimitPerMin    Int         @default(30)
   concurrency        Int         @default(2)
   brandVoice         String?
+  allowImageAltWrite Boolean       @default(false)
   status             SiteStatus  @default(ACTIVE)
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
