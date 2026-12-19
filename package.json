@@ -35,6 +35,7 @@
     "@prisma/engines@5.22.0": true,
     "@prisma/client@5.22.0": true,
     "@prisma/client@7.10.1": true,
-    "bcrypt@6.0.0": true
+    "bcrypt@6.0.0": true,
+    "esbuild@0.28.2": true
   }
 }

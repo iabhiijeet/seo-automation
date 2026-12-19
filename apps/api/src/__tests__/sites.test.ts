@@ -631,3 +631,77 @@ describe("Sites API", () => {
     });
   });
 });
+
+describe("Site webhook + alt-write fields", () => {
+  let app: any;
+  let cookie: string[];
+
+  beforeEach(async () => {
+    app = await createAppWithFakeConnector();
+    await createAuthenticatedUser();
+    cookie = await loginAs(app, "siteowner@test.com", "SiteOwnerPass123!");
+  });
+
+  it("creates GENERIC site exposing webhookUrl + allowImageAltWrite but not the secret", async () => {
+    const res = await request(app)
+      .post("/api/sites")
+      .set("Cookie", cookie)
+      .set("X-Requested-With", "ssa")
+      .send({
+        ...makeSiteInput(),
+        platform: "GENERIC",
+        baseUrl: "https://generic-webhook.com",
+        seoPlugin: "NONE",
+        allowImageAltWrite: true,
+        webhookUrl: "https://hooks.example.com/hook",
+        webhookSecret: "super-secret-hook-value",
+      });
+    expect(res.status).toBe(201);
+    expect(res.body.platform).toBe("GENERIC");
+    expect(res.body.allowImageAltWrite).toBe(true);
+    expect(res.body.webhookUrl).toBe("https://hooks.example.com/hook");
+    const body = JSON.stringify(res.body);
+    expect(body).not.toContain("super-secret-hook-value");
+    expect(res.body.encryptedCredentials).toBeUndefined();
+  });
+
+  it("updates allowImageAltWrite and webhookUrl, and nulling webhookSecret clears it", async () => {
+    const created = await request(app)
+      .post("/api/sites")
+      .set("Cookie", cookie)
+      .set("X-Requested-With", "ssa")
+      .send({
+        ...makeSiteInput(),
+        platform: "GENERIC",
+        baseUrl: "https://generic-webhook2.com",
+        allowImageAltWrite: false,
+        webhookUrl: "https://hooks.example.com/hook",
+      });
+    expect(created.status).toBe(201);
+
+    const siteId = created.body.id;
+    const upd = await request(app)
+      .patch(`/api/sites/${siteId}`)
+      .set("Cookie", cookie)
+      .set("X-Requested-With", "ssa")
+      .send({ allowImageAltWrite: true, webhookSecret: null });
+    expect(upd.status).toBe(200);
+    expect(upd.body.allowImageAltWrite).toBe(true);
+    expect(upd.body.webhookUrl).toBe("https://hooks.example.com/hook");
+    expect(JSON.stringify(upd.body)).not.toContain("super-secret-hook-value");
+  });
+
+  it("rejects an invalid webhookUrl", async () => {
+    const res = await request(app)
+      .post("/api/sites")
+      .set("Cookie", cookie)
+      .set("X-Requested-With", "ssa")
+      .send({
+        ...makeSiteInput(),
+        platform: "GENERIC",
+        baseUrl: "https://generic-bad.com",
+        webhookUrl: "not-a-url",
+      });
+    expect(res.status).toBe(400);
+  });
+});

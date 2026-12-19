@@ -127,6 +127,8 @@ export type SiteResponse = {
   concurrency: number;
   brandVoice: string | null;
   status: string;
+  allowImageAltWrite: boolean;
+  webhookUrl: string | null;
   credentialStatus: Record<string, boolean>;
   itemCount: number;
   itemCountByStatus: Record<string, number>;
@@ -152,6 +154,8 @@ export function serializeSite(
     concurrency: site.concurrency,
     brandVoice: site.brandVoice,
     status: site.status,
+    allowImageAltWrite: site.allowImageAltWrite ?? false,
+    webhookUrl: site.webhookUrl ?? null,
     credentialStatus: credentialStatus(site),
     itemCount: site._count?.items ?? site.items?.length ?? 0,
     itemCountByStatus: itemCountByStatus ?? {},

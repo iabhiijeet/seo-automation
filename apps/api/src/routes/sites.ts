@@ -39,6 +39,9 @@ const siteCreateSchema = z.object({
   brandVoice: z.string().max(2000, "brandVoice must be at most 2000 characters").optional().nullable(),
   status: z.enum(["ACTIVE", "PAUSED", "ERROR"]).optional(),
   credentials: z.record(z.string(), z.unknown()).optional(),
+  allowImageAltWrite: z.boolean().optional(),
+  webhookUrl: z.string().url("webhookUrl must be a valid URL").nullable().optional(),
+  webhookSecret: z.string().max(256, "webhookSecret is too long").nullable().optional(),
 });
 
 const siteUpdateSchema = z.object({
@@ -50,6 +53,9 @@ const siteUpdateSchema = z.object({
   brandVoice: z.string().max(2000).optional().nullable(),
   status: z.enum(["ACTIVE", "PAUSED", "ERROR"]).optional(),
   credentials: z.record(z.string(), z.unknown()).optional(),
+  allowImageAltWrite: z.boolean().optional(),
+  webhookUrl: z.string().url("webhookUrl must be a valid URL").nullable().optional(),
+  webhookSecret: z.string().max(256, "webhookSecret is too long").nullable().optional(),
 });
 
 const DEFAULT_SEO_PLUGIN_BY_PLATFORM: Record<string, string> = {
@@ -164,6 +170,8 @@ const siteSelect = {
   concurrency: true,
   brandVoice: true,
   status: true,
+  allowImageAltWrite: true,
+  webhookUrl: true,
   encryptedCredentials: true,
   createdAt: true,
   updatedAt: true,
@@ -183,7 +191,7 @@ export async function createSiteHandler(req: Request, res: Response) {
     });
   }
 
-  const { name, baseUrl, platform, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials } =
+  const { name, baseUrl, platform, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials, allowImageAltWrite, webhookUrl, webhookSecret } =
     parseResult.data;
 
   let normalizedBaseUrl: string;
@@ -236,6 +244,9 @@ export async function createSiteHandler(req: Request, res: Response) {
       brandVoice: brandVoice ?? null,
       status: status ?? "ACTIVE",
       encryptedCredentials,
+      allowImageAltWrite: allowImageAltWrite ?? false,
+      webhookUrl: webhookUrl ?? null,
+      ...(webhookSecret ? { webhookSecretEnc: encryptJson(webhookSecret) } : {}),
     },
     select: siteSelect,
   });
@@ -333,12 +344,12 @@ export async function updateSiteHandler(req: Request, res: Response) {
     });
   }
 
-  const { name, baseUrl, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials } =
+  const { name, baseUrl, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials, allowImageAltWrite, webhookUrl, webhookSecret } =
     parseResult.data;
 
   const existing = await prisma.site.findFirst({
     where: { id, workspaceId: user.workspaceId },
-    select: { id: true, name: true, baseUrl: true, platform: true, seoPlugin: true, status: true, encryptedCredentials: true },
+    select: { id: true, name: true, baseUrl: true, platform: true, seoPlugin: true, status: true, allowImageAltWrite: true, webhookUrl: true, webhookSecretEnc: true, encryptedCredentials: true },
   });
   if (!existing) {
     return res.status(404).json({ error: "Site not found" });
@@ -394,6 +405,18 @@ export async function updateSiteHandler(req: Request, res: Response) {
   if (status !== undefined && status !== existing.status) {
     changedFields.push("status");
     updateData.status = status;
+  }
+  if (allowImageAltWrite !== undefined && allowImageAltWrite !== existing.allowImageAltWrite) {
+    changedFields.push("allowImageAltWrite");
+    updateData.allowImageAltWrite = allowImageAltWrite;
+  }
+  if (webhookUrl !== undefined && webhookUrl !== existing.webhookUrl) {
+    changedFields.push("webhookUrl");
+    updateData.webhookUrl = webhookUrl;
+  }
+  if (webhookSecret !== undefined) {
+    changedFields.push("webhookSecret");
+    updateData.webhookSecretEnc = webhookSecret ? encryptJson(webhookSecret) : null;
   }
 
   if (credentials !== undefined) {
