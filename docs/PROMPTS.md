@@ -37,3 +37,8 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #29 | More platforms | TODO | — |
 | #30 | More platforms | TODO | — |
 | #31 | More platforms | TODO | — |
+| #18 | Frontend shell (apps/web) | IN PROGRESS | [18-dashboard-shell.md](prompts/18-dashboard-shell.md) |
+| #19 | Sites page | DONE | [19-sites-page.md](prompts/19-sites-page.md) |
+| #20 | Items page | IN PROGRESS | [20-items-page.md](prompts/20-items-page.md) |
+| #21 | Review screen | IN PROGRESS | [21-review-screen.md](prompts/21-review-screen.md) |
+| #22 | Publishing and Failed pages | IN PROGRESS | [22-publishing-failed-pages.md](prompts/22-publishing-failed-pages.md) |
