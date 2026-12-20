@@ -47,7 +47,8 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - CLI scripts (`npm run site:test / import:all / import:csv / site:counts / snapshot:fetch / ai:generate / ai:batch`, all with `--env-file-if-exists=.env`): site:test supports `--from-env` or `<siteId> [productId]`; snapshot:fetch supports `--item` / `--site` / `--limit`; ai:generate supports `<siteId> <productId> [--dry-run] [--force]`; ai:batch supports `<siteId> [--limit N] [--status publish]`.
 - `apps/api/src/test/` — Test infrastructure (Prompt #13.5): testDatabaseUrl, globalSetup, setupEnv, setupCleanup, vitest.config
 - vitest — **174 passed | 2 skipped (176 total), 13 test files**; 2 skipped: live WooCommerce test needs `LIVE_WOO_TEST=1`; live LLM smoke test needs `LLM_LIVE_TEST=1`
-- npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio
+- Web vitest — **52 passed | 0 skipped (8 files)**; next build green, `tsc --noEmit` clean.
+- npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio; web: dev:web/build:web/test:web
 
 ## Testing (deterministic)
 
@@ -56,7 +57,7 @@ Backend foundation with crypto, auth, connector interfaces, sites API, import/sn
 - All test env vars are set once in `apps/api/src/test/setupEnv.ts`. Tests never reset the whole env object; tests that change an env var (e.g. `MASTER_KEY`, `LLM_PROVIDER`) restore it and never touch `DATABASE_URL`.
 - Tables are truncated centrally between tests (`setupCleanup.ts`); DB-backed test files run serially (`fileParallelism: false`, `singleFork: true`).
 - Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test` (Postgres on 127.0.0.1:5434 must be up). The shell `DATABASE_URL` (dev database) is ignored by the vitest config in favor of the dedicated test database.
-- Current totals: **228 passed | 2 skipped (230 total), 17 test files** — the 2 skipped are gated on `LIVE_WOO_TEST=1` and `LLM_LIVE_TEST=1`.
+- Current totals: **228 passed | 2 skipped (230 total), 17 test files** (API) + **52 passed | 0 skipped (8 files)** (web) — the 2 API skipped are gated on `LIVE_WOO_TEST=1` and `LLM_LIVE_TEST=1`.
 
 ## Live verification against the seeded site (fifozone.com, Prompt #10)
 
@@ -76,7 +77,7 @@ Dev `.env` holds real WooCommerce credentials for fifozone.com. After `npm run d
 
 ## Last completed prompt
 
-Prompt #17: Generic connector for the GENERIC platform (commit 9c6b9b4). GenericConnector writes via an HMAC-signed webhook (X-SSA-Timestamp/X-SSA-Signature/X-SSA-Idempotency-Key), retries 5xx (no retry on 4xx), has a timeout, and is guarded by an SSRF helper (https-only except localhost-in-tests, no URL credentials, no redirects, rejects private/loopback/link-local/metadata IPs). Generic CSV/JSON import with column mapping reuses the #15 import pipeline + link-target columns. Export streams approved/published content as CSV/JSON with formula-injection escaping and marks via PublishingLog (export / export-publish with markPublished). Also fixed a parseCsvContent bug that duplicated newline-terminated lines. #15 (internal links, e70b416) and #16 (approve/publish/verify/rollback, 95537d5) are DONE too. 15 new tests; full suite 228 passed | 2 skipped. See docs/GENERIC_CONNECTOR.md for the webhook verification example and export usage.
+Prompt #22: Publishing and failed pages (commit eca22a5). Publishing page with tabs Approved/Publishing/Published/Failed, server-paginated tables, row expander with PublishingLog entries, retry/rollback, refetchInterval visibility-guarded. /failed page with FAILED items, Retry (`POST /api/items/:id/retry`, FAILED-only, resets to PENDING, AuditLog), Open review, bulk retry up to 25 via runBulkSequential. Added /failed to NAV. #21 review screen (d2849ae) and #20 items page (4a5f907) are also DONE. 15 new web tests; full web suite 52 passed. API suite 228 passed | 2 skipped.
 
 ## First live publish checklist (manual, by you)
 
@@ -107,12 +108,12 @@ GENERIC sites have no API: reads come from imported items and writes go to a con
 
 ## Next prompt to run
 
-Prompt #18: Dashboard.
+Prompt #23: Queue and bulk.
 
 ## Open problems
 
 - Prompt #6 alt-text write test is DONE (evidence in FINDINGS.md Verified + `scripts/out/media-backup-186783-2026-12-18T13-05-39-532Z.json`). Open side effect: writing `alt_text` via `POST /wp/v2/media/{id}` also changed `description`; connector preserves the original description in the write. Public alt attribute was not visible due to LiteSpeed caching.
-- #14–#17 are DONE (live-gen deferred; see BATCH_REPORT.md). #18–#22 Dashboard, #23–#24 Queue and bulk, #25–#28 Hardening, #29–#31 More platforms are TODO.
+- #14–#22 are DONE (live-gen deferred; see BATCH_REPORT.md). #23–#24 Queue and bulk, #25–#28 Hardening, #29–#31 More platforms are TODO.
 - #17 fixed a `parseCsvContent` bug that duplicated newline-terminated lines; covered by the generic + import tests.
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
 - Empty value / deleted key behavior for Rank Math meta keys not tested.
