@@ -120,6 +120,7 @@ model Site {
   promptTemplates PromptTemplate[]
   auditLogs      AuditLog[]
   importRuns     ImportRun[]
+  batches        Batch[]
 
   @@map("sites")
   @@unique([workspaceId, baseUrl])
@@ -145,6 +146,7 @@ model Item {
   generatedContent GeneratedContent[]
   publishingLogs PublishingLog[]
   linkTargets ItemLinkTarget[]
+  batchItems BatchItem[]
   sourceMeta Json?
 
   @@unique([siteId, externalId, contentType])
@@ -323,4 +325,84 @@ model AuditLog {
   siteId String?
 
   @@map("audit_logs")
+}
+
+enum BatchStep {
+  FETCH
+  GENERATE
+  PUBLISH
+}
+
+enum BatchStatus {
+  QUEUED
+  RUNNING
+  PAUSED
+  COMPLETED
+  CANCELLED
+  FAILED
+  STOPPED_BY_GUARD
+}
+
+enum BatchItemStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+  SKIPPED
+}
+
+model Batch {
+  id           String      @id @default(cuid())
+  siteId       String
+  step         BatchStep
+  status       BatchStatus @default(QUEUED)
+  requestedBy  String?
+  totals       Json
+  filter       Json?
+  maxItems     Int
+  costEstimate Decimal?
+  costCap      Decimal?
+  stopReason   String?
+  createdAt    DateTime    @default(now())
+  startedAt    DateTime?
+  finishedAt   DateTime?
+
+  site  Site        @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  items BatchItem[]
+
+  @@index([siteId, createdAt])
+  @@index([status, createdAt])
+  @@map("batches")
+}
+
+model BatchItem {
+  id        String          @id @default(cuid())
+  batchId   String
+  itemId    String
+  status    BatchItemStatus @default(QUEUED)
+  error     String?
+  attempts  Int             @default(0)
+  updatedAt DateTime        @updatedAt
+
+  batch Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  item  Item  @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, itemId])
+  @@index([batchId, status])
+  @@map("batch_items")
+}
+
+model Settings {
+  id                        String   @id @default("global")
+  fetchMaxItemsPerBatch     Int      @default(500)
+  generateMaxItemsPerBatch  Int      @default(200)
+  publishMaxItemsPerBatch   Int      @default(50)
+  generateCostCapUsd        Decimal  @default(5.00)
+  circuitBreakerConsecutive Int     @default(5)
+  circuitBreakerRatePct     Int      @default(30)
+  circuitBreakerMinSamples  Int      @default(10)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  @@map("settings")
 }

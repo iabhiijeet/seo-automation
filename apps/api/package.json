@@ -21,15 +21,19 @@
     "site:counts": "tsx --env-file-if-exists=.env scripts/site-counts.ts",
     "snapshot:fetch": "tsx --env-file-if-exists=.env scripts/snapshot-fetch.ts",
     "ai:generate": "tsx --env-file-if-exists=.env scripts/ai-generate.ts",
-    "ai:batch": "tsx --env-file-if-exists=.env scripts/ai-batch.ts"
+    "ai:batch": "tsx --env-file-if-exists=.env scripts/ai-batch.ts",
+    "start:worker": "tsx src/worker.ts",
+    "worker": "tsx src/worker.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",
     "@siteseo/shared": "0.0.0",
     "@types/multer": "^2.3.0",
+    "bullmq": "^6.9.0",
     "cors": "^2.8.5",
     "express": "^4.19.2",
     "helmet": "^7.1.0",
+    "ioredis": "^6.2.0",
     "multer": "^2.5.0",
     "pino": "^8.0.0",
     "pino-http": "^9.0.0",

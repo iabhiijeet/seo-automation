@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma } from "../lib/db";
 import { comparePassword, signToken } from "../lib/auth";
 import { env } from "../config/env";
+import { getRedis, getQueuePrefix } from "../queue/redis";
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -15,12 +16,12 @@ interface RateLimitEntry {
   firstAttempt: number;
 }
 
-// In-memory rate limiter: key = ip:email
+// In-memory fallback (used only when Redis is unavailable, e.g. some unit tests)
 const rateLimitMap = new Map<string, RateLimitEntry>();
 const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
-function checkRateLimit(key: string): { allowed: boolean; remaining: number; resetAt: number } {
+function checkRateLimitMemory(key: string): { allowed: boolean; remaining: number; resetAt: number } {
   const now = Date.now();
   const entry = rateLimitMap.get(key);
 
@@ -35,6 +36,29 @@ function checkRateLimit(key: string): { allowed: boolean; remaining: number; res
 
   entry.count++;
   return { allowed: true, remaining: RATE_LIMIT_MAX - entry.count, resetAt: entry.firstAttempt + RATE_LIMIT_WINDOW_MS };
+}
+
+async function checkRateLimit(key: string): Promise<{ allowed: boolean; remaining: number; resetAt: number }> {
+  // Prefer Redis so limits hold across restarts and processes.
+  try {
+    if (!process.env.REDIS_URL) return checkRateLimitMemory(key);
+    const redis = getRedis();
+    const redisKey = `${getQueuePrefix()}ratelimit:login:${key}`;
+    const now = Date.now();
+    const count = await redis.incr(redisKey);
+    let ttlMs = await redis.pttl(redisKey);
+    if (count === 1 || ttlMs < 0) {
+      await redis.pexpire(redisKey, RATE_LIMIT_WINDOW_MS);
+      ttlMs = RATE_LIMIT_WINDOW_MS;
+    }
+    const resetAt = now + ttlMs;
+    if (count > RATE_LIMIT_MAX) {
+      return { allowed: false, remaining: 0, resetAt };
+    }
+    return { allowed: true, remaining: Math.max(0, RATE_LIMIT_MAX - count), resetAt };
+  } catch {
+    return checkRateLimitMemory(key);
+  }
 }
 
 async function writeAuditLog(
@@ -69,7 +93,7 @@ export async function loginHandler(req: Request, res: Response) {
   const { email, password } = parseResult.data;
 
   const rateLimitKey = `${req.ip}:${email}`;
-  const rateLimit = checkRateLimit(rateLimitKey);
+  const rateLimit = await checkRateLimit(rateLimitKey);
   if (!rateLimit.allowed) {
     return res.status(429).json({
       error: "Too many login attempts. Please try again later.",

@@ -19,17 +19,17 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #12 | Import and snapshots | DONE (reconstructed) | [12-import-and-snapshots.md](prompts/12-import-and-snapshots.md) |
 | #13 | LLM provider abstraction | DONE (reconstructed) | [13-llm-provider-abstraction.md](prompts/13-llm-provider-abstraction.md) |
 | #13.5 | Stabilize tests and reconcile docs | DONE | [13.5-stabilize-tests-and-reconcile-docs.md](prompts/13.5-stabilize-tests-and-reconcile-docs.md) |
-| #14 | AI | IN PROGRESS | [14-ai-content-generation-layer.md](prompts/14-ai-content-generation-layer.md) |
-| #15 | AI | TODO | — |
-| #16 | Publishing | TODO | — |
-| #17 | Publishing | TODO | — |
-| #18 | Dashboard | TODO | — |
-| #19 | Dashboard | TODO | — |
-| #20 | Dashboard | TODO | — |
-| #21 | Dashboard | TODO | — |
-| #22 | Dashboard | TODO | — |
-| #23 | Queue and bulk | TODO | — |
-| #24 | Queue and bulk | TODO | — |
+| #14 | AI content generation layer | DONE | [14-ai-content-generation-layer.md](prompts/14-ai-content-generation-layer.md) |
+| #15 | Internal link suggestions | DONE | — |
+| #16 | Approve, publish, verify, rollback | DONE | — |
+| #17 | Generic connector | DONE | [17-generic-connector.md](prompts/17-generic-connector.md) |
+| #18 | Frontend shell (apps/web) | DONE | [18-dashboard-shell.md](prompts/18-dashboard-shell.md) |
+| #19 | Sites page | DONE | [19-sites-page.md](prompts/19-sites-page.md) |
+| #20 | Items page | DONE | [20-items-page.md](prompts/20-items-page.md) |
+| #21 | Review screen | DONE | [21-review-screen.md](prompts/21-review-screen.md) |
+| #22 | Publishing and failed pages | DONE | [22-publishing-failed-pages.md](prompts/22-publishing-failed-pages.md) |
+| #23 | Queue and bulk | DONE | [23-queue-and-bulk.md](prompts/23-queue-and-bulk.md) |
+| #24 | Bulk UI and settings | TODO | — |
 | #25 | Hardening | TODO | — |
 | #26 | Hardening | TODO | — |
 | #27 | Hardening | TODO | — |
@@ -37,8 +37,3 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #29 | More platforms | TODO | — |
 | #30 | More platforms | TODO | — |
 | #31 | More platforms | TODO | — |
-| #18 | Frontend shell (apps/web) | IN PROGRESS | [18-dashboard-shell.md](prompts/18-dashboard-shell.md) |
-| #19 | Sites page | DONE | [19-sites-page.md](prompts/19-sites-page.md) |
-| #20 | Items page | DONE | [20-items-page.md](prompts/20-items-page.md) |
-| #21 | Review screen | IN PROGRESS | [21-review-screen.md](prompts/21-review-screen.md) |
-| #22 | Publishing and Failed pages | IN PROGRESS | [22-publishing-failed-pages.md](prompts/22-publishing-failed-pages.md) |

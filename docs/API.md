@@ -42,7 +42,7 @@ Returns service status, uptime, and database connectivity.
 
 **Database check**: Executes `SELECT 1` against the configured `DATABASE_URL`. Reports `connected` on success, `error` on failure.
 
-**Note**: Redis connectivity is not yet checked (deferred to Prompt #23 when BullMQ is introduced).
+**Note**: Redis connectivity is checked by the worker (`REDIS_URL` required at worker start) and by `/api/queues/status` (degrades to `hasActiveWorker: false` when Redis is unavailable).
 
 ## Middleware
 
@@ -478,6 +478,44 @@ Fetch current content from the connector and create a new snapshot. Does not cha
 
 **Response (404):** Item not found
 **Response (401):** Unauthorized
+
+## Batches and queues (Prompt #23)
+
+All endpoints require authentication, are workspace-scoped, enforce CSRF on state-changing requests (`X-Requested-With: ssa` or JSON content type) and validate input with zod. Job payloads contain only ids/step — never credentials or configuration.
+
+### POST /api/batches
+
+Create a batch and enqueue its jobs. `step` is one of `FETCH`, `GENERATE`, `PUBLISH`. Provide `itemIds` or a `filter` (`status[]`, `q`); `maxItems` is capped per step (FETCH 500, GENERATE 200, PUBLISH 50 by default). `costCap` and `dryRun` apply mainly to GENERATE.
+
+- `dryRun: true` creates no batch and no jobs; returns `{ dryRun: true, eligible, skipped, costEstimate, costUnknown, maxItems }`.
+- Eligibility: FETCH → PENDING/FAILED; GENERATE → PENDING/FAILED (APPROVED/PUBLISHING/PUBLISHED refused); PUBLISH → APPROVED only.
+- PUBLISH is refused (409) when `ALLOW_LIVE_PUBLISH` is false and the connector is not the test fake.
+
+**Response (201):** `{ dryRun: false, batch: { id, siteId, step, status, counts, progress, ... } }`; **Response (200)** for dryRun. **400** invalid body / generate estimate over cap; **404** site not in workspace; **409** publish guard.
+
+### GET /api/batches
+
+List batches for the workspace. Query: `siteId`, `status`, `limit`, `cursor`. Returns `{ items, nextCursor }`.
+
+### GET /api/batches/:id
+
+Batch detail with counts, rate, ETA, stopReason and a page of results. Query: `page`, `pageSize`, `itemStatus`.
+
+### POST /api/batches/:id/pause | /resume | /cancel | /retry-failed
+
+Lifecycle controls. `cancel` removes queued jobs and lets running jobs finish; `retry-failed` only re-enqueues FAILED BatchItems (refused while RUNNING/QUEUED).
+
+### GET /api/queues/status
+
+Returns `{ queues: [{ name, counts }], workers, hasActiveWorker, checkedAt }`. Workers write a heartbeat key with a TTL, so the UI can show "no worker running".
+
+### GET /api/settings
+
+Returns the safe guard defaults/current values, plus `llmProvider`, `llmModel`, a boolean `hasLlmKey` and `autoPublishEnabled: false`. No secret values are ever returned.
+
+### PATCH /api/settings (admin only)
+
+Updates guard settings: `fetchMaxItemsPerBatch`, `generateMaxItemsPerBatch`, `publishMaxItemsPerBatch`, `generateCostCapUsd`, `circuitBreakerConsecutive`, `circuitBreakerRatePct`, `circuitBreakerMinSamples`. **403** for non-admin, **400** for invalid values.
 
 ## Status Codes
 

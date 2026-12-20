@@ -206,7 +206,67 @@ Immutable audit trail.
 Relations: workspace (Workspace?), user (User?), site (Site?)
 OnDelete: workspace → SetNull, user → SetNull, site → SetNull
 
+### Batch
+A bulk operation over a set of items for one step (Prompt #23).
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| siteId | String | FK to Site |
+| step | BatchStep | FETCH, GENERATE, PUBLISH |
+| status | BatchStatus @default(QUEUED) | QUEUED, RUNNING, PAUSED, COMPLETED, CANCELLED, FAILED, STOPPED_BY_GUARD |
+| requestedBy | String? | user id (nullable) |
+| totals | Json | {requested, succeeded, failed, skipped} |
+| filter | Json? | original filter, when ids resolved server-side |
+| maxItems | Int | effective cap |
+| costEstimate | Decimal? | GENERATE only |
+| costCap | Decimal? | GENERATE only |
+| stopReason | String? | safe text (guard/cancel reason) |
+| createdAt / startedAt / finishedAt | DateTime | |
+
+Relations: site (Site), items (BatchItem[])
+Indexes: `@@index([siteId, createdAt])`, `@@index([status, createdAt])`
+OnDelete: site → Cascade
+
+### BatchItem
+One item's outcome in a batch.
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | String @id @default(cuid()) | |
+| batchId | String | FK to Batch |
+| itemId | String | FK to Item |
+| status | BatchItemStatus @default(QUEUED) | QUEUED, RUNNING, DONE, FAILED, SKIPPED |
+| error | String? | safe, truncated error text (no secrets) |
+| attempts | Int @default(0) | |
+| updatedAt | DateTime @updatedAt | |
+
+Constraints: `@@unique([batchId, itemId])`, `@@index([batchId, status])`
+OnDelete: batch → Cascade, item → Cascade
+
+### Settings
+Single global row (`id = "global"`) holding guard defaults (Prompt #23/24).
+
+| Field | Type | Default | Notes |
+|-------|------|---------|-------|
+| fetchMaxItemsPerBatch | Int | 500 | |
+| generateMaxItemsPerBatch | Int | 200 | |
+| publishMaxItemsPerBatch | Int | 50 | |
+| generateCostCapUsd | Decimal | 5.00 | |
+| circuitBreakerConsecutive | Int | 5 | |
+| circuitBreakerRatePct | Int | 30 | |
+| circuitBreakerMinSamples | Int | 10 | |
+
 ## Enums
+
+### BatchStep
+FETCH, GENERATE, PUBLISH
+
+### BatchStatus
+QUEUED, RUNNING, PAUSED, COMPLETED, CANCELLED, FAILED, STOPPED_BY_GUARD
+
+### BatchItemStatus
+QUEUED, RUNNING, DONE, FAILED, SKIPPED
 
 ### Platform
 WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC

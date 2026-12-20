@@ -17,6 +17,11 @@ const TEST_ENV: Record<string, string> = {
   LLM_TIMEOUT_MS: "30000",
   LLM_MAX_RETRIES: "3",
   LLM_MAX_CONCURRENCY: "2",
+  // Queue tests use Redis logical DB 15 and a unique prefix per run. Never use
+  // development queue data.
+  REDIS_URL: process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:6379/15",
+  QUEUE_PREFIX: `ssa-test:${process.pid}:${Date.now()}`,
+  WORKER_CONCURRENCY: "2",
 };
 
 process.env.DATABASE_URL = resolveTestDatabaseUrl();

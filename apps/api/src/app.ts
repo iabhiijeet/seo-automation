@@ -50,6 +50,17 @@ import {
   generateHandler,
   retryHandler,
 } from "./routes/dashboard";
+import {
+  createBatchHandler,
+  listBatchesHandler,
+  getBatchHandler,
+  pauseBatchHandler,
+  resumeBatchHandler,
+  cancelBatchHandler,
+  retryFailedBatchHandler,
+  queuesStatusHandler,
+} from "./routes/batches";
+import { getSettingsHandler, patchSettingsHandler } from "./routes/settings";
 
 export function createApp(): Application {
   const app = express() as unknown as Application & { use: (arg: any) => void };
@@ -130,6 +141,20 @@ export function createApp(): Application {
   app.get("/api/content/pending", contentPendingHandler as any);
   app.post("/api/items/:id/generate", generateHandler as any);
   app.post("/api/items/:id/retry", retryHandler as any);
+
+  // Batches / queues (Prompt #23)
+  app.post("/api/batches", createBatchHandler as any);
+  app.get("/api/batches", listBatchesHandler as any);
+  app.get("/api/batches/:id", getBatchHandler as any);
+  app.post("/api/batches/:id/pause", pauseBatchHandler as any);
+  app.post("/api/batches/:id/resume", resumeBatchHandler as any);
+  app.post("/api/batches/:id/cancel", cancelBatchHandler as any);
+  app.post("/api/batches/:id/retry-failed", retryFailedBatchHandler as any);
+  app.get("/api/queues/status", queuesStatusHandler as any);
+
+  // Settings (Prompt #24 backend support)
+  app.get("/api/settings", getSettingsHandler as any);
+  app.patch("/api/settings", patchSettingsHandler as any);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

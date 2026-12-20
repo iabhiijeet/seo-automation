@@ -2,182 +2,118 @@
 
 ## Current state
 
-Backend foundation with crypto, auth, connector interfaces, sites API, import/snapshots, LLM provider abstraction, and the WooCommerce connector with Rank Math SeoAdapter (Prompt #10 complete). Express + TypeScript app with:
+All prompts **#0–#23 are DONE** on `master`. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs) plus the full UI (#18–#22) and the BullMQ queue/batch layer (#23) are implemented. Prompt **#24 (Bulk UI and settings)** is next.
 
-- `src/app.ts` — Express app: helmet, CORS (disabled by default), pino-http logging, JSON body limit (1MB), request-id middleware, cookie-parser, CSRF protection, auth middleware, routes, 404 handler, centralized error handler
-- `src/server.ts` — Starts server, fail-fast env validation, uncaught exception/unhandled rejection handlers
-- `src/config/env.ts` — Zod validation: NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY, COOKIE_SECURE, JWT_EXPIRES_IN, LLM_PROVIDER, LLM_MODEL, LLM_API_KEY, LLM_BASE_URL, LLM_TIMEOUT_MS, LLM_MAX_RETRIES, LLM_MAX_CONCURRENCY; `loadEnv(source?)` accepts an env source for testing
-- `src/logger.ts` — Pino with redaction list (authorization, cookies, passwords, keys, secrets, masterKey, jwtSecret)
-- `src/middleware/requestId.ts` — x-request-id middleware
-- `src/middleware/errorHandler.ts` — Error handler + 404 handler
-- `src/middleware/auth.ts` — loadUser, requireAuth, requireRole, csrfProtection
-- `src/routes/health.ts` — GET /health with status, uptime, DB connectivity check
-- `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting (5/15min), AuditLog writing
-- `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
-- `src/routes/import.ts` — GET/POST /api/items, GET/POST /api/items/:id, GET /api/items/:id/snapshot, POST /api/items/:id/fetch, POST /api/sites/:id/import/listing, GET /api/sites/:id/import/runs, GET /api/sites/:id/counts. (BUILT — Prompt #12)
-- `src/services/siteCredentials.ts` — Credential service: setCredentials, getDecryptedCredentials (internal only), credentialStatus, mergeAndSetCredentials. (BUILT — Prompt #11)
-- `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit, status filter), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
-- `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, raw truncation marker {_truncated, originalBytes, keptKeys, data}, normalized never truncated). (BUILT — Prompt #12)
-- `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
-- `src/ai/` — AI content generation layer (Prompt #14): `types.ts`, `templates.ts`, `inputBuilder.ts`, `validators.ts`, `queue.ts`, `service.ts`. GenerationService: idempotency via inputHash, QUEUED→RUNNING→LLM→validate→NEEDS_REVIEW/FAILED, persists to Prisma Generation table (never writes to live site). CLI: `npm run ai:generate -- <siteId> <productId> [--dry-run] [--force]` and `npm run ai:batch -- <siteId> [--limit N] [--status publish]`.
-- `src/services/llm/` — LLM provider abstraction (BUILT — Prompt #13):
-  - `types.ts` — LLMProvider interface, LLMRequest, LLMResponse, LLMProviderConfig types
-  - `errors.ts` — LLMError with retryable flag, classifyHttpError helper
-  - `providers/openai-compatible.ts` — Works with OpenAI, OpenRouter, Groq, Ollama via baseUrl/apiKey/model
-  - `providers/anthropic.ts` — Thin fetch-based adapter
-  - `providers/gemini.ts` — Thin fetch-based adapter
-  - `providers/mock.ts` — Deterministic, scriptable MockProvider for tests
-  - `resilience.ts` — withResilience wrapper: retryable-error classification, exponential backoff + jitter, concurrency limiter, AbortController timeout, JSON schema validation with one repair retry, markdown fence stripping, LlmCall logging
-  - `index.ts` — createProvider() factory + getDefaultProvider()
-- `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads ("v1:<keyId>:<iv>:<tag>:<ciphertext>"), encryptJson/decryptJson helpers
-- `src/lib/auth.ts` — bcrypt password hashing (cost 12), JWT HS256 sign/verify (userId, workspaceId, role only)
-- `src/lib/db.ts` — Prisma client singleton
-- `src/connectors/` — Connector layer:
-  - `errors.ts` — ConnectorError, AuthError, PermissionError, NotFoundError, RateLimitError, TransientError, ValidationError, ConflictError (stable codes, safe messages)
-  - `types.ts` — Connector interface, SiteConfig, ConnectorCredentials, ListItemsOptions
-  - `base.ts` — BaseConnector abstract class: request helper (timeout, retries with exp backoff + jitter, Retry-After, token-bucket rate limiter, concurrency limiter, request logging with redaction, max response size), error mapping, assertWritable allow-list enforcement, doUpdateItem pattern, dry-run flag. Capabilities no longer flow through the concurrency limiter.
-  - `registry.ts` — ConnectorRegistry with registration map, unknown platform rejection. `WOOCOMMERCE` registered to `WooCommerceConnector`.
-  - `woocommerce.ts` — WooCommerceConnector (Prompt #10): wc/v3 consumer-key/secret auth for products, wp/v2 application-password auth for media. Reads products (list/get/resolve), writes descriptionHtml/shortDescription + Rank Math meta_data via seoAdapter, updates main image alt_text preserving the original description. `getTotals()` reads X-WP-Total per status.
-  - `seo/rank-math.ts` — RankMathSeoAdapter: reads/writes rank_math_title/rank_math_description/rank_math_focus_keyword via meta_data entries; `verifySeo` exact match.
-- `packages/shared/` — Shared types and zod schemas including credential schemas per platform (WOOCOMMERCE, WORDPRESS, SHOPIFY, GENERIC). (BUILT — Prompt #9 and #11)
-- `prisma/schema.prisma` — Full data model with `@@unique([workspaceId, baseUrl])` on Site, ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
-- `prisma/migrations/` — init, site unique baseUrl, import run + snapshot index, llm_call migrations
-- `prisma/seed.ts` — Idempotent seed (workspace + admin user from ADMIN_EMAIL/ADMIN_PASSWORD; seeds WooCommerce site from WOOCOMMERCE_* / WP_* env vars)
-- `docker-compose.yml` — Postgres (127.0.0.1:5434) + Redis (127.0.0.1:6379), named volumes, healthchecks
-- CLI scripts (`npm run site:test / import:all / import:csv / site:counts / snapshot:fetch / ai:generate / ai:batch`, all with `--env-file-if-exists=.env`): site:test supports `--from-env` or `<siteId> [productId]`; snapshot:fetch supports `--item` / `--site` / `--limit`; ai:generate supports `<siteId> <productId> [--dry-run] [--force]`; ai:batch supports `<siteId> [--limit N] [--status publish]`.
-- `apps/api/src/test/` — Test infrastructure (Prompt #13.5): testDatabaseUrl, globalSetup, setupEnv, setupCleanup, vitest.config
-- vitest — **174 passed | 2 skipped (176 total), 13 test files**; 2 skipped: live WooCommerce test needs `LIVE_WOO_TEST=1`; live LLM smoke test needs `LLM_LIVE_TEST=1`
-- Web vitest — **52 passed | 0 skipped (8 files)**; next build green, `tsc --noEmit` clean.
-- npm scripts: dev, build, start, typecheck, lint, test, site:test, db:migrate, db:generate, db:seed, db:studio; web: dev:web/build:web/test:web
+### Backend (apps/api)
+
+- `src/app.ts` — Express app: helmet, CORS disabled by default, pino-http redacted logging, 1MB JSON body, request-id, cookie-parser, CSRF protection, deny-by-default auth, routes, 404 + centralized error handler.
+- `src/server.ts` — HTTP server entrypoint, fail-fast env validation, uncaught exception/unhandled rejection handlers. Separate from the worker.
+- `src/worker.ts` — **worker entrypoint** (`npm run start:worker`): validates env, requires `REDIS_URL`, starts per-queue workers, graceful shutdown on SIGINT/SIGTERM (finish current jobs, close connections, clear heartbeats).
+- `src/config/env.ts` — zod env validation. `REDIS_URL` optional here (required at worker start); `loadEnv(source?)` for tests.
+- `src/logger.ts`, `src/middleware/{requestId,errorHandler,auth}.ts` — logging, request id, errors, loadUser/requireAuth/requireRole/csrfProtection.
+- `src/routes/` — health, auth, sites, import, generic, links, publish, dashboard, **batches**, **settings**.
+  - `auth.ts` — login/logout/me; login rate limit is now **Redis-backed** (5 failures / 15 min per IP+email), in-memory fallback when `REDIS_URL` is unset.
+  - `batches.ts` — POST/GET `/api/batches`, GET `/api/batches/:id`, POST `/api/batches/:id/{pause,resume,cancel,retry-failed}`, GET `/api/queues/status`. All auth/workspace/zod/CSRF compliant.
+  - `settings.ts` — GET `/api/settings` (redacted, no secrets, `autoPublishEnabled: false`) and admin-only PATCH.
+- `src/queue/` — **Prompt #23**:
+  - `redis.ts` — ioredis singleton, `REDIS_URL`, `QUEUE_PREFIX`, shared/test connections.
+  - `queues.ts` — BullMQ `fetch`/`generate`/`publish` queues, jobId `${siteId}:${step}:${itemId}` (duplicate suppression while queued/running), payloads are ids/step only.
+  - `limiter.ts` — Redis token bucket per site (`rateLimitPerMin`) + Redis concurrency slots per site (`concurrency`) + worker heartbeat keys with TTL.
+  - `settings.ts` — safe guard defaults (`fetch 500`, `generate 200`, `publish 50`, cost cap `$5`, CB 5 consecutive / 30% after 10).
+  - `batches.ts` — create (chunked id resolution, eligibility per step, dryRun, cost estimate/cap), get/list/items, pause/resume/cancel/retry-failed, progress/rate/ETA, workspace scoping.
+  - `worker.ts` — one Worker per queue, injectable service object calling existing `fetchAndSnapshot` / `GenerationService.run` / `publishItem`; jittered exponential backoff for transient errors, no retry for validation/auth/permission/conflict, `RateLimitError.retryAfterMs` delays, circuit breaker, site pause on repeated 401/403/429, cost-cap stop, stalled recovery, graceful shutdown.
+- `src/services/` — siteCredentials, import, snapshot, auditLog, publish (ALLOW_LIVE_PUBLISH guard, conflict/dryRun/idempotent/verify/rollback), llm/ providers + resilience, linkTargets.
+- `src/ai/` — generation layer with inputHash idempotency, validators, cost table, input builder.
+- `src/connectors/` — interface, BaseConnector (redacted logging, retries/Retry-After/rate/concurrency/allow-list), registry (`WOOCOMMERCE`, `GENERIC`), WooCommerce + Rank Math, Generic (HMAC webhook + SSRF guard), FakeConnector (test only, `isFake = true`).
+- `prisma/schema.prisma` — full data model incl. **Batch/BatchItem/Settings** (migration `20261220100000_batches_and_settings`). See DATA_MODEL.md.
+- CLI scripts (`npm run site:test | import:all | import:csv | site:counts | snapshot:fetch | ai:generate | ai:batch`), all `--env-file-if-exists=.env`.
+
+### Frontend (apps/web) — UI only
+
+- `(protected)/layout.tsx` — sidebar (Dashboard/Sites/Items/Review/Publishing/Batches/Settings placeholder), header, site switcher (`ssa_site` cookie + `?siteId=`), SystemBanner from `/api/system/status`.
+- `dashboard`, `sites`, `items`, `review`, `review/[itemId]`, `publishing`, `failed`, `settings` (placeholder).
+- `src/lib/api.ts` — typed client (`credentials: include`, `X-Requested-With: ssa` on writes, `ApiError`, 401 → `/login`).
+- Pure logic in `src/lib/{sites-form,items-utils,sanitize}.ts`.
 
 ## Testing (deterministic)
 
-- Dedicated test database: `siteseo_test` (default `postgresql://siteseo:siteseo@localhost:5434/siteseo_test`). Override with `TEST_DATABASE_URL`; tests refuse to run if the resolved database name does not end in `_test`.
-- `vitest.globalSetup` creates the `_test` database if missing and applies Prisma migrations before tests run.
-- All test env vars are set once in `apps/api/src/test/setupEnv.ts`. Tests never reset the whole env object; tests that change an env var (e.g. `MASTER_KEY`, `LLM_PROVIDER`) restore it and never touch `DATABASE_URL`.
-- Tables are truncated centrally between tests (`setupCleanup.ts`); DB-backed test files run serially (`fileParallelism: false`, `singleFork: true`).
-- Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test` (Postgres on 127.0.0.1:5434 must be up). The shell `DATABASE_URL` (dev database) is ignored by the vitest config in favor of the dedicated test database.
-- Current totals: **228 passed | 2 skipped (230 total), 17 test files** (API) + **52 passed | 0 skipped (8 files)** (web) — the 2 API skipped are gated on `LIVE_WOO_TEST=1` and `LLM_LIVE_TEST=1`.
-
-## Live verification against the seeded site (fifozone.com, Prompt #10)
-
-Dev `.env` holds real WooCommerce credentials for fifozone.com. After `npm run db:seed` the WooCommerce site is seeded (`cmxu86qrk0004yfe6i5rth1fm`). All commands below were run and passed; none writes to the live site (GET-only against fifozone.com; writes go only to the local dev DB):
-
-- `npm run site:test -- <siteId> 186782` → `ok: true`, `status: ACTIVE`, `capabilities.imageAlt: true` (live `wp/v2/users/me` 200 + media `186783` GET 200), product 186782 fetched with Rank Math SEO and main image ref 186783
-- `npm run site:counts -- <siteId>` → publish: 13599, draft: 0, private: 0, pending: 0 (matches FINDINGS.md)
-- `npm run import:all -- <siteId> --status publish --limit 20` → Status COMPLETED, 1 live listing page read, 20 items upserted locally
-- `npm run snapshot:fetch -- --site <siteId> --limit 3` (twice) → first run creates snapshots (`original: true`); second run reports `0 items without snapshots`; verified 0 items with snapshot count > 1, total snapshots 3 — no duplicate original snapshot
-
-## Live-test flags
-
-- `LIVE_WOO_TEST=1` enables the skipped live WooCommerce test in `src/__tests__/import.test.ts` ("Live test (skipped unless LIVE_WOO_TEST=1)"). It writes nothing to the site.
-- `LLM_LIVE_TEST=1` enables the skipped live LLM smoke test in `src/__tests__/llm.test.ts`.
-- Ad-hoc read-only live verification against the seeded site uses the CLI scripts above (`site:test`, `site:counts`, `snapshot:fetch`); no flag needed. `import:all` reads from the site and writes only to the local DB.
-- No command that writes to the live site (PUT/POST to wc/v3 or wp/v2) is run as part of verification; Prompt #6 alt-text write evidence remains in `docs/FINDINGS.md` (Verified) and `scripts/out/`.
+- Dedicated `siteseo_test` database; resolved DB name must end in `_test`.
+- `globalSetup` creates the test DB and applies Prisma migrations; `setupEnv.ts` sets all test env in one place; `setupCleanup.ts` truncates all tables **and deletes only this run's Redis keys** (`QUEUE_PREFIX`, logical DB 15) after every test.
+- Queue tests use **real Redis on logical DB 15** with a unique prefix (`ssa-test:<pid>:<ts>`) — never development queue data. FakeConnector + Mock provider only. No live site/LLM writes. `LIVE_WOO_TEST` / `LLM_LIVE_TEST` are not set.
+- `vitest` runs files serially (`fileParallelism: false`, single fork).
+- Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test`
+- Latest full totals (3 consecutive identical runs): **API 297 passed | 2 skipped (299), 24 test files**; **web 52 passed (52), 8 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
+- Checks: `cd apps/api && npm run typecheck` and `npm run build` pass; `npm run lint` exits 0 (the script appends `|| true`; ESLint 10 has no flat config yet); `cd apps/web && npm run typecheck && npm run build` pass.
 
 ## Last completed prompt
 
-Prompt #22: Publishing and failed pages (commit eca22a5). Publishing page with tabs Approved/Publishing/Published/Failed, server-paginated tables, row expander with PublishingLog entries, retry/rollback, refetchInterval visibility-guarded. /failed page with FAILED items, Retry (`POST /api/items/:id/retry`, FAILED-only, resets to PENDING, AuditLog), Open review, bulk retry up to 25 via runBulkSequential. Added /failed to NAV. #21 review screen (d2849ae) and #20 items page (4a5f907) are also DONE. 15 new web tests; full web suite 52 passed. API suite 228 passed | 2 skipped.
+Prompt #23: BullMQ queues and batches. Separate worker with per-site Redis limiters, idempotent jobs, guarded batch operations, batch/queue/settings API, Redis login limiter, and 52 new tests. No dev server or worker left running.
+
+## Next prompt: #24 — Bulk UI and settings
+
+Implement the UI for the #23 backend:
+- **Batches page** (new protected route, add to NAV): list batches (status/step/site filters, pagination), create batch form (step, itemIds or filter, maxItems, costCap, dryRun preview showing eligible/skipped/cost estimate), detail with progress/rate/ETA, per-item result table with status filter, pause/resume/cancel/retry-failed, and a no-worker banner from `GET /api/queues/status`.
+- **Replace the 25-cap sequential bulk actions** on `/items` and `/failed` with batch-based flows (POST `/api/batches` + link to batch detail). Keep/share `src/lib/items-utils.ts` helpers where useful.
+- **Settings page** (replace placeholder): render `/api/settings` values, admin-only PATCH form with client validation, show safe defaults and "live publishing off" indicator, never render secret values (only `hasLlmKey` boolean).
+- Add typed client methods in `src/lib/api.ts`, pure logic in `src/lib/*.ts`, UI-only components; no business logic in `apps/web`. Add web tests, run full api+web suites 3x green, update docs, commit `Prompt #24: Bulk UI and settings`.
+
+## Safety rules (standing)
+
+- Never write to a live website and never call a real LLM in tests or verification. Do not set `LIVE_WOO_TEST`, `LLM_LIVE_TEST`, or `ALLOW_LIVE_PUBLISH` in committed files or the test env.
+- Use `FakeConnector` and Mock provider only. Tests isolate Redis by logical DB + unique prefix; no secrets in files/logs/commits.
+- `apps/web` is UI only; business logic lives in `apps/api`. New API routes call services.
+- DONE = typecheck, lint, `next build`, and FULL api+web suites pass 3 runs in a row with identical totals. Never delete/skip/weaken tests. No dev server or worker left running.
+- Stay on current branch (`master`). No new branches, merges or push.
 
 ## First live publish checklist (manual, by you)
 
-Do not enable live writes until you have reviewed this. The app refuses to write through any non-fake connector unless `ALLOW_LIVE_PUBLISH=true` is set in the environment.
+Do not enable live writes until you have reviewed this. The app refuses to write through any non-fake connector unless `ALLOW_LIVE_PUBLISH=true` is set in the runtime environment (never committed).
 
-1. Pick a draft or low-traffic product. Prefer an item with status PENDING/AWAITING_APPROVAL and an original snapshot.
-2. Set `ALLOW_LIVE_PUBLISH=true` in the runtime environment (not committed). Keep it false by default.
-3. Approve content: `POST /api/content/:id/approve` (include `acknowledge:true` if the content needs review / has unverified entries). It fails if the content has hard validation errors.
-4. Dry run: `POST /api/items/:id/publish` with `{ contentId, dryRun: true }`. Review `wouldSend` and `diffAgainstLive`. Nothing is written.
-5. Publish: `POST /api/items/:id/publish` with `{ contentId }` (add `force:true` only if you understand the conflict). The service re-reads live, conflicts (409 with field diff) if live changed since the snapshot, writes only allow-listed fields, re-reads to verify, and logs. Image alt is skipped unless the site has `allowImageAltWrite` and the connector reports imageAlt capability ok.
-6. Check the public page and WP Admin / the target's own editor. A public-page title/meta mismatch is only a WARNING (page cache); a connector re-read mismatch is a failure and triggers automatic restore.
-7. If anything is wrong: `POST /api/items/:id/rollback` restores the original snapshot values and re-reads to verify. Rolling back twice is a no-op.
-8. After you are satisfied, set `ALLOW_LIVE_PUBLISH` back to false (default).
+1. Pick a draft or low-traffic product with PENDING/AWAITING_APPROVAL status and an original snapshot.
+2. Set `ALLOW_LIVE_PUBLISH=true` in the runtime environment only; keep it false by default.
+3. Approve content: `POST /api/content/:id/approve` (`acknowledge: true` when flagged). Hard validation errors block approval.
+4. Dry run: `POST /api/items/:id/publish` `{ contentId, dryRun: true }`; review `wouldSend` and `diffAgainstLive`.
+5. Publish: `POST /api/items/:id/publish` `{ contentId }` (force only with full understanding of the conflict).
+6. Check the public page and target editor. Public-page mismatch is only a warning (cache); connector re-read mismatch triggers automatic restore.
+7. Fix: `POST /api/items/:id/rollback` restores original values and verifies. Double rollback is a no-op.
+8. Set `ALLOW_LIVE_PUBLISH` back to false.
+
+**Bulk publish checklist:** start the worker (`npm run start:worker`), check `GET /api/queues/status` shows `hasActiveWorker: true`, then `POST /api/batches` with `step: PUBLISH` and a small `maxItems`. Watch `GET /api/batches/:id`; pause/resume/cancel if needed. Conflicts appear as SKIPPED with a diff reason — the batch never forces.
 
 ## Live-generation step (deferred)
 
-The #14 "done when" included a live generation with a real LLM against a real site. This is DEFERRED and must be run manually by the user. Nothing in code performs a live LLM call by default (LLM_PROVIDER defaults to mock; LLM_LIVE_TEST is not set). Verify manually: set a real provider/key in .env, then `npm run ai:generate -- <siteId> <productId>` and confirm a VALID GeneratedContent + Item AWAITING_APPROVAL, then publish via #16.
+The #14 live generation with a real LLM is DEFERRED and must be run manually by the user. Nothing in code performs a live LLM call by default (`LLM_PROVIDER=mock`, `LLM_LIVE_TEST` unset).
 
 ## Generic connector: import/export (Prompt #17)
 
-GENERIC sites have no API: reads come from imported items and writes go to a configured webhook (`Site.webhookUrl` + encrypted `Site.webhookSecretEnc`). Full details, the HMAC verify example, and SSRF rules are in `docs/GENERIC_CONNECTOR.md`.
-
-- Import CSV/JSON with column mapping (multipart `file` or JSON `{content,urlCol,linksCols,header}`):
-  `curl -X POST http://localhost:4000/api/sites/<siteId>/import/generic -H "X-Requested-With: ssa" -H "Content-Type: application/json" -b cookies.txt -d '{"content":"url,title,links\nhttps://example.com/a,A,https://example.com/b\nhttps://example.com/b,B,","urlCol":"url","linksCols":["links"],"header":true}'`
-- Export approved/published content (streamed CSV/JSON, formula-injection escaped, marks via PublishingLog; add `markPublished=1` to also set content PUBLISHED and log `export-publish`):
-  `curl "http://localhost:4000/api/sites/<siteId>/export?format=csv&status=APPROVED" -H "Cookie: ..."`
-- Webhook contract: `POST <webhookUrl>` JSON `{externalId, ...patch}` with headers `X-SSA-Timestamp`, `X-SSA-Signature` (HMAC-SHA256 of `"<timestamp>.<body>"` with the secret), `X-SSA-Idempotency-Key` (`<externalId>:<timestamp>`). 2xx = success; 5xx/timeout retried (max 3 retries); 4xx not retried; redirects not followed. See `docs/GENERIC_CONNECTOR.md` for an independent Node verifier.
-
-## Next prompt to run
-
-Prompt #23: Queue and bulk.
+GENERIC sites have no API: reads come from imported items; writes go to a configured webhook (`Site.webhookUrl` + encrypted `Site.webhookSecretEnc`). Full details and an HMAC verifier are in `docs/GENERIC_CONNECTOR.md`.
 
 ## Open problems
 
-- Prompt #6 alt-text write test is DONE (evidence in FINDINGS.md Verified + `scripts/out/media-backup-186783-2026-12-18T13-05-39-532Z.json`). Open side effect: writing `alt_text` via `POST /wp/v2/media/{id}` also changed `description`; connector preserves the original description in the write. Public alt attribute was not visible due to LiteSpeed caching.
-- #14–#22 are DONE (live-gen deferred; see BATCH_REPORT.md). #23–#24 Queue and bulk, #25–#28 Hardening, #29–#31 More platforms are TODO.
-- #17 fixed a `parseCsvContent` bug that duplicated newline-terminated lines; covered by the generic + import tests.
-- Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A (PUT wc/v3 meta_data) succeeded.
-- Empty value / deleted key behavior for Rank Math meta keys not tested.
-- WooCommerce bulk update limits for ~13,599 products (pagination, rate limits, batch endpoints).
-- Shopify auth flow untested.
-- Whether target sites expose CORS or require server-to-server calls only.
-- Rate limiting is in-memory; moves to Redis in Prompt #23.
+- #24–#31 are TODO (#24 Bulk UI and settings, #25–#28 Hardening, #29–#31 More platforms).
+- Prompt #6 alt-text write side effect (description auto-updated) is handled by preserving the original description; public alt was not visible due to LiteSpeed caching.
+- WooCommerce bulk update limits for ~13,599 products still need a careful live plan.
+- Shopify auth flow untested; target-site CORS behavior unknown (server-to-server assumed).
+- ESLint flat config missing; `npm run lint` is effectively a no-op (exit 0).
+- Approach B (`POST /rankmath/v1/updateMeta`) not tested; empty/deleted Rank Math meta key behavior not tested.
 
 ## How to run the project
 
 ```
-# 1. Start infrastructure
-docker compose up -d
-
-# 2. Copy env and configure
+docker compose up -d                 # Postgres 127.0.0.1:5434 + Redis 127.0.0.1:6379
 cp apps/api/.env.example apps/api/.env
-# Edit apps/api/.env: set DATABASE_URL, REDIS_URL, ADMIN_EMAIL, ADMIN_PASSWORD, JWT_SECRET, MASTER_KEY, etc.
-# For live checks against fifozone.com also set WOOCOMMERCE_URL, WOOCOMMERCE_CONSUMER_KEY, WOOCOMMERCE_CONSUMER_SECRET, WP_USERNAME, WP_APP_PASSWORD.
-
-# 3. Generate Prisma client and run migration
 cd apps/api
 npm run db:generate
 npm run db:migrate
-
-# 4. Seed database (creates workspace + admin user; seeds WooCommerce site from env vars)
 npm run db:seed
-
-# 5. Start dev server
-npm run dev
-
-# 6. Run tests (uses dedicated siteseo_test DB; auto-creates DB + migrations)
+npm run dev                          # HTTP API on :4000
+npm run start:worker                 # separate process for batch jobs
 TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test
-
-# 7. Typecheck
 npm run typecheck
 
-# Health endpoint: http://localhost:4000/health
-
-# Test site connection (CLI):
-npm run site:test -- --from-env
-npm run site:test -- <siteId>
-npm run site:test -- <siteId> 186782
-
-# Create a site via API:
-curl -X POST http://localhost:4000/api/sites \
-  -H "X-Requested-With: ssa" \
-  -H "Content-Type: application/json" \
-  -b cookies.txt \
-  -d '{"name":"My Store","baseUrl":"https://example.com","platform":"WOOCOMMERCE","seoPlugin":"RANKMATH","credentials":{"consumerKey":"ck_xxx","consumerSecret":"cs_xxx","wpUsername":"admin","wpAppPassword":"xxxxx xxxxx xxxxx xxxxx xxxxx xxxxx"}}'
-
-# Import items from a site via listing:
-curl -X POST http://localhost:4000/api/sites/<siteId>/import/listing \
-  -H "X-Requested-With: ssa" \
-  -H "Content-Type: application/json" \
-  -b cookies.txt \
-  -d '{"limit":10}'
-
-# Fetch and snapshot an item:
-curl -X POST http://localhost:4000/api/items/<itemId>/fetch \
-  -H "X-Requested-With: ssa" \
-  -H "Content-Type: application/json" \
-  -b cookies.txt
+cd ../web
+npm run dev
+npm test
+npm run typecheck
+npm run build
 ```
-
-Typecheck: `cd apps/api && npm run typecheck` (passes, exit 0)
-Lint: `cd apps/api && npm run lint` — ESLint 10.17.0 reports "couldn't find an eslint.config.* file"; the package script appends `|| true` so the command exits 0 while ESLint did not actually lint. No ESLint flat config exists yet.
-Tests: `cd apps/api && TEST_DATABASE_URL=.../siteseo_test npm test` — 153 passed, 2 skipped (155 total), 10 test files

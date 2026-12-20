@@ -37,13 +37,25 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
 - `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
-## Testing (Prompt #13.5)
+## Queue and batch processing (Prompt #23)
+
+- `src/queue/redis.ts` — shared ioredis client + queue prefix (`QUEUE_PREFIX`, default `ssa:` for dev; `ssa-test:<pid>:<ts>` in tests), Redis URL from `REDIS_URL`.
+- `src/queue/queues.ts` — BullMQ queues `fetch`, `generate`, `publish`; jobId `${siteId}:${step}:${itemId}` makes enqueue idempotent while a job is queued/running; job payloads contain only ids + step (never credentials or config).
+- `src/queue/limiter.ts` — Redis token bucket per site (`rateLimitPerMin`) and Redis concurrency slots per site (`concurrency`), so limits hold across worker restarts and processes; worker heartbeat keys with TTL.
+- `src/queue/batches.ts` — creates Batch/BatchItem records, resolves ids in chunks (never loads all into memory), enforces step eligibility and per-step caps, cost estimate/cap, pause/resume/cancel/retry-failed, progress/rate/ETA. All workspace scoped.
+- `src/queue/worker.ts` — one BullMQ Worker per queue. Calls the existing services only (`fetchAndSnapshot`, `GenerationService.run`, `publishItem`); no duplicated business logic. Transient errors retry with jittered exponential backoff; validation/auth/permission/conflict errors are `UnrecoverableError` (no retry); `RateLimitError.retryAfterMs` moves the job to delayed. Circuit breaker stops batches; repeated 401/403/429 pauses the whole site. Stalled jobs are recovered by BullMQ. Graceful shutdown finishes current jobs, clears heartbeats and closes connections.
+- `src/worker.ts` — standalone entrypoint (`npm run start:worker`) separate from the HTTP server, with signal handlers and fail-fast env validation.
+- `src/routes/batches.ts`, `src/routes/settings.ts` — auth/workspace/zod/CSRF-compliant API for batches, queue status and settings.
+- Safety: nothing enqueues a publish job except an explicit `POST /api/batches` with `step: PUBLISH`; publish batches only accept APPROVED items with the latest APPROVED content version; conflicts are SKIPPED with a diff reason and never forced; live publishing is refused unless `ALLOW_LIVE_PUBLISH=true` (test fake connector excepted). Bulk approval is not implemented.
+
+## Testing (Prompt #13.5, #23)
 
 - Dedicated `siteseo_test` database; `src/test/testDatabaseUrl.ts` resolves `TEST_DATABASE_URL` / `DATABASE_URL` / default local `siteseo_test` and refuses any database whose name does not end in `_test`.
 - `src/test/globalSetup.ts` creates the `_test` database if missing and runs `prisma migrate deploy` against it.
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
-- `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) after every test.
-- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 10 test files, 153 passed, 2 skipped (155 total).
+- `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
+- `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` per run — tests never touch development queue data.
+- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 24 test files, 297 passed, 2 skipped (299 total).
 
 ## Components (planned)
 
@@ -75,7 +87,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - Shopify Admin API (PLANNED — see FINDINGS.md).
 - Rank Math / Yoast / native SeoAdapter — Rank Math SEO data confirmed in WooCommerce product `meta_data` (6 keys). Write path Verified via WooCommerce product `meta_data` PUT (rank_math_title, rank_math_description, rank_math_focus_keyword all writable, public page reflects changes, no side effects). See FINDINGS.md.
 - LLM provider (BUILT — Prompt #13 provider abstraction; Prompt #14 AI generation layer builds on it)
-- BullMQ + Redis for queue and bulk (PLANNED, later)
+- BullMQ + Redis for queue and bulk (BUILT — Prompt #23: `REDIS_URL` + `QUEUE_PREFIX`; separate worker process; never writes to a live site unless `ALLOW_LIVE_PUBLISH=true`; fake connector allowed in tests)
 
 ## Security
 
