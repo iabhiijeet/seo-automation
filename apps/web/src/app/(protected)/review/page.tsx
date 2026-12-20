@@ -1,31 +1,25 @@
 "use client";
 
-export const dynamic = "force-dynamic";
-
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { CardFooter } from "@/components/ui/card";
 import { CardHeader } from "@/components/ui/card";
 import { CardTitle } from "@/components/ui/card";
 import { CardContent } from "@/components/ui/card";
 import { CardDescription } from "@/components/ui/card";
-import { CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
-function selectedSiteId(searchParams: URLSearchParams): string {
+function selectedSiteId(): string {
   if (typeof document === "undefined") return "";
-  const fromUrl = searchParams.get("siteId");
-  if (fromUrl) return fromUrl;
   return getCookie("ssa_site") ?? "";
 }
 
@@ -43,9 +37,8 @@ interface PendingContent {
 
 export default function ReviewPage() {
   const pathname = usePathname();
-  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const siteId = selectedSiteId(searchParams);
+  const siteId = selectedSiteId();
 
   const { data: contents = [], isLoading, error } = useQuery<PendingContent[]>({
     queryKey: ["content/pending", siteId],
@@ -54,7 +47,6 @@ export default function ReviewPage() {
   });
 
   const [editId, setEditId] = React.useState<string | null>(null);
-  const [editFields, setEditFields] = React.useState<Record<string, unknown>>({});
   const [editRaw, setEditRaw] = React.useState("");
 
   const approve = useMutation({
@@ -86,7 +78,6 @@ export default function ReviewPage() {
 
   const startEdit = (c: PendingContent) => {
     setEditId(c.id);
-    setEditFields(c.fields);
     setEditRaw(JSON.stringify(c.fields, null, 2));
   };
 
@@ -120,12 +111,14 @@ export default function ReviewPage() {
           <Card key={c.id} className="space-y-4">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <div>
-                <CardTitle className="text-sm font-medium">{c.item.title}</CardTitle>
+                <CardTitle className="text-sm font-medium">
+                  <Link href={`/review/${c.itemId}`}>{c.item.title}</Link>
+                </CardTitle>
                 <CardDescription className="text-xs text-muted-foreground">
                   {c.item.externalId} · v{c.version} · {c.provider}/{c.model} · {c.createdAt}
                 </CardDescription>
               </div>
-              <Badge variant={c.status === "AWAITING_APPROVAL" ? "warn" : "secondary"}>{c.status}</Badge>
+              <Badge variant={c.status === "VALID" ? "warn" : "secondary"}>{c.status}</Badge>
             </CardHeader>
             <CardContent>
               {editing ? (
