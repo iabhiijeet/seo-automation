@@ -4,7 +4,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { api, type Item, type ItemPage } from "@/lib/api";
+import { api, type Item, type ItemPage, type SystemStatus } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,9 +19,9 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   parseItemsSearch, itemsSearchToParams, itemsUrl,
-  toggleId, selectAllOnPage, capBulkIds, runBulkSequential,
-  BULK_CAP, DEFAULT_ITEMS_STATE, type ItemsUrlState, type BulkResult,
+  toggleId, selectAllOnPage, DEFAULT_ITEMS_STATE, type ItemsUrlState,
 } from "@/lib/items-utils";
+import { BulkBatchPanel } from "@/components/bulk-batch-panel";
 
 const ITEM_STATUSES = ["PENDING", "FETCHING", "GENERATING", "VALIDATING", "AWAITING_APPROVAL", "APPROVED", "PUBLISHING", "PUBLISHED", "FAILED"] as const;
 
@@ -74,11 +74,6 @@ export default function ItemsPage() {
   const queryClient = useQueryClient();
   const [urlState, setUrlState] = useUrlItemsState({ ...DEFAULT_ITEMS_STATE, siteId: selectedSiteIdCookie() });
   const [selection, setSelection] = React.useState<Set<string>>(new Set());
-  const [bulkRunning, setBulkRunning] = React.useState(false);
-  const [bulkResults, setBulkResults] = React.useState<BulkResult[]>([]);
-  const [bulkCancelled, setBulkCancelled] = React.useState(false);
-  const [bulkProgress, setBulkProgress] = React.useState({ done: 0, total: 0 });
-  const [bulkCancel, setBulkCancel] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
   const [importKind, setImportKind] = React.useState<"csv" | "generic">("csv");
   const [importFile, setImportFile] = React.useState<File | null>(null);
@@ -113,30 +108,6 @@ export default function ItemsPage() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["items", urlState] }),
     onError: (err: any) => alert(err?.safeMessage ?? "Snapshot fetch failed"),
   });
-
-  const runBulk = async (kind: "generate" | "fetch") => {
-    const ids = Array.from(selection);
-    if (!ids.length) return alert("Select at least one item.");
-    if (ids.length > BULK_CAP) return alert(`Max ${BULK_CAP} items per bulk action. Select fewer items.`);
-    setBulkRunning(true);
-    setBulkResults([]);
-    setBulkCancelled(false);
-    setBulkProgress({ done: 0, total: ids.length });
-    setBulkCancel(false);
-    try {
-      const action = kind === "generate"
-        ? (id: string) => generate.mutateAsync(id)
-        : (id: string) => fetchSnapshot.mutateAsync(id);
-      const { results, cancelled } = await runBulkSequential(ids, action, {
-        shouldCancel: () => bulkCancel,
-        onProgress: (done, total) => setBulkProgress({ done, total }),
-        onResult: (r) => setBulkResults((prev) => [...prev, r]),
-      });
-      setBulkCancelled(cancelled);
-    } finally {
-      setBulkRunning(false);
-    }
-  };
 
   const allSelected = items.length > 0 && items.every((i) => selection.has(i.id));
   const isSelected = (id: string) => selection.has(id);
@@ -215,33 +186,13 @@ export default function ItemsPage() {
               </Button>
               <Button size="sm" variant="outline" onClick={() => setSelection(new Set())}>Clear all</Button>
             </div>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => runBulk("generate")} disabled={bulkRunning}>
-                Generate selected
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => runBulk("fetch")} disabled={bulkRunning}>
-                Fetch snapshot selected
-              </Button>
-              {bulkRunning && (
-                <div className="flex items-center gap-2 ml-auto">
-                  <span className="text-xs text-muted-foreground">{bulkProgress.done}/{bulkProgress.total}</span>
-                  <Button size="sm" variant="outline" onClick={() => setBulkCancel(true)}>Cancel</Button>
-                </div>
-              )}
-            </div>
-            {bulkResults.length > 0 && (
-              <div className="space-y-1 text-xs">
-                <div className="font-medium mb-1">Results</div>
-                {bulkResults.map((r) => (
-                  <div key={r.id} className={`flex justify-between p-1 border rounded ${r.ok ? "bg-green/10" : "bg-red/10"}`}>
-                    <span className={r.ok ? "text-green-700" : "text-red-700"}>{r.ok ? "✓" : "✗"}</span>
-                    <span>{r.id}</span>
-                    {!r.ok && <span className="text-red-500">{r.error}</span>}
-                  </div>
-                ))}
-                {bulkCancelled && <div className="text-amber-600 mt-1">Bulk action cancelled.</div>}
-              </div>
-            )}
+            <BulkBatchPanel
+              siteId={urlState.siteId}
+              ids={Array.from(selection)}
+              steps={["FETCH", "GENERATE"]}
+              label="Queue batch"
+              onCreated={() => setSelection(new Set())}
+            />
           </CardContent>
         </Card>
       )}
@@ -295,8 +246,8 @@ export default function ItemsPage() {
         <CardFooter className="flex items-center justify-between">
           <div className="text-xs text-muted-foreground">Page {urlState.page} of {totalPages}</div>
           <div className="flex gap-2">
-            <Button size="sm" disabled={urlState.page <= 1 || bulkRunning} onClick={() => setUrlState({ page: urlState.page - 1 })}>Prev</Button>
-            <Button size="sm" disabled={urlState.page >= totalPages || bulkRunning} onClick={() => setUrlState({ page: urlState.page + 1 })}>Next</Button>
+            <Button size="sm" disabled={urlState.page <= 1} onClick={() => setUrlState({ page: urlState.page - 1 })}>Prev</Button>
+            <Button size="sm" disabled={urlState.page >= totalPages} onClick={() => setUrlState({ page: urlState.page + 1 })}>Next</Button>
           </div>
         </CardFooter>
       </Card>

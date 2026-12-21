@@ -258,11 +258,12 @@ export async function getBatch(workspaceId: string, batchId: string) {
   return { ...batch, counts: byStatus, progress: { done, total, ratePerMin: Number(ratePerMin.toFixed(2)), etaSeconds } };
 }
 
-export async function listBatches(workspaceId: string, query: { siteId?: string; status?: BatchStatus; limit?: number; cursor?: string }) {
+export async function listBatches(workspaceId: string, query: { siteId?: string; status?: BatchStatus; step?: BatchStep; limit?: number; cursor?: string }) {
   const take = Math.min(Math.max(1, query.limit ?? 20), 100);
   const where: any = { site: { workspaceId } };
   if (query.siteId) where.siteId = query.siteId;
   if (query.status) where.status = query.status;
+  if (query.step) where.step = query.step;
   const rows = await prisma.batch.findMany({
     where,
     orderBy: { createdAt: "desc" },

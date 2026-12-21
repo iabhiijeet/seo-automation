@@ -151,6 +151,19 @@ describe("Batch & queue API", () => {
     expect(cancelled.body.status).toBe("CANCELLED");
   });
 
+  it("filters the batch list by step server-side", async () => {
+    await request(app).post("/api/batches").set("Cookie", cookies).set("X-Requested-With", "ssa").send({ siteId, step: "FETCH" });
+    await request(app).post("/api/batches").set("Cookie", cookies).set("X-Requested-With", "ssa").send({ siteId, step: "GENERATE", maxItems: 1 });
+
+    const fetchOnly = await request(app).get("/api/batches?step=FETCH").set("Cookie", cookies);
+    expect(fetchOnly.status).toBe(200);
+    expect(fetchOnly.body.items.length).toBeGreaterThan(0);
+    expect(fetchOnly.body.items.every((b: any) => b.step === "FETCH")).toBe(true);
+
+    const generateOnly = await request(app).get("/api/batches?step=GENERATE").set("Cookie", cookies);
+    expect(generateOnly.body.items.every((b: any) => b.step === "GENERATE")).toBe(true);
+  });
+
   it("reports queue depths and no active worker", async () => {
     const res = await request(app).get("/api/queues/status").set("Cookie", cookies);
     expect(res.status).toBe(200);

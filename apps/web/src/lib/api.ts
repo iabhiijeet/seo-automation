@@ -82,6 +82,33 @@ export const api = {
   put: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PUT", body }),
   patch: <T>(path: string, body?: unknown) => apiRequest<T>(path, { method: "PATCH", body }),
   del: <T>(path: string) => apiRequest<T>(path, { method: "DELETE" }),
+
+  // Batches and queues (Prompt #23 backend, Prompt #24 UI).
+  listBatches: (query: { siteId?: string; status?: string; step?: string; limit?: number; cursor?: string } = {}) => {
+    const p = new URLSearchParams();
+    if (query.siteId) p.set("siteId", query.siteId);
+    if (query.status) p.set("status", query.status);
+    if (query.step) p.set("step", query.step);
+    if (query.limit) p.set("limit", String(query.limit));
+    if (query.cursor) p.set("cursor", query.cursor);
+    const qs = p.toString();
+    return apiRequest<BatchList>(`/api/batches${qs ? `?${qs}` : ""}`);
+  },
+  getBatch: (id: string, query: { page?: number; pageSize?: number; itemStatus?: string } = {}) => {
+    const p = new URLSearchParams();
+    if (query.page) p.set("page", String(query.page));
+    if (query.pageSize) p.set("pageSize", String(query.pageSize));
+    if (query.itemStatus) p.set("itemStatus", query.itemStatus);
+    const qs = p.toString();
+    return apiRequest<Batch & { items: BatchItemPage }>(`/api/batches/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`);
+  },
+  createBatch: (body: BatchCreateInput) => apiRequest<BatchCreateResult>("/api/batches", { method: "POST", body }),
+  batchAction: (id: string, action: "pause" | "resume" | "cancel" | "retry-failed") =>
+    apiRequest<Batch | { retried: number; batch: Batch }>(`/api/batches/${encodeURIComponent(id)}/${action}`, { method: "POST" }),
+  queueStatus: () => apiRequest<QueueStatus>("/api/queues/status"),
+  getSettings: () => apiRequest<AppSettings>("/api/settings"),
+  patchSettings: (body: SettingsPatch) => apiRequest<AppSettings>("/api/settings", { method: "PATCH", body }),
+  me: () => apiRequest<Me>("/api/auth/me"),
 };
 
 export type { Capabilities };
@@ -162,4 +189,109 @@ export interface PublishDryRun {
   diffAgainstLive: Record<string, { original: unknown; live: unknown }>;
   alreadyPublished: boolean;
   imageAltSkipped: boolean;
+}
+
+export type BatchStep = "FETCH" | "GENERATE" | "PUBLISH";
+export type BatchStatus = "QUEUED" | "RUNNING" | "PAUSED" | "COMPLETED" | "CANCELLED" | "FAILED" | "STOPPED_BY_GUARD";
+export type BatchItemStatus = "QUEUED" | "RUNNING" | "DONE" | "FAILED" | "SKIPPED";
+
+export interface Batch {
+  id: string;
+  siteId: string;
+  site: { id: string; name: string };
+  step: BatchStep;
+  status: BatchStatus;
+  requestedBy: string | null;
+  totals: Record<string, number>;
+  filter: { status?: string[]; q?: string } | null;
+  maxItems: number;
+  costEstimate: string | null;
+  costCap: string | null;
+  stopReason: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  counts: Record<BatchItemStatus, number>;
+  progress: { done: number; total: number; ratePerMin: number; etaSeconds: number | null };
+}
+
+export interface BatchItem {
+  id: string;
+  batchId: string;
+  itemId: string;
+  status: BatchItemStatus;
+  error: string | null;
+  attempts: number;
+  updatedAt: string;
+  item: { id: string; externalId: string; title: string; status: string };
+}
+
+export interface BatchItemPage {
+  items: BatchItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
+export interface BatchList {
+  items: Batch[];
+  nextCursor: string | null;
+}
+
+export interface BatchCreateInput {
+  siteId: string;
+  step: BatchStep;
+  itemIds?: string[];
+  filter?: { status?: string[]; q?: string };
+  maxItems?: number;
+  costCap?: number;
+  dryRun?: boolean;
+}
+
+export interface BatchDryRun {
+  dryRun: true;
+  step: BatchStep;
+  siteId: string;
+  eligible: number;
+  skipped: Record<string, number>;
+  costEstimate: number | null;
+  costUnknown: boolean;
+  maxItems: number;
+}
+
+export type BatchCreateResult = BatchDryRun | { dryRun: false; batch: Batch };
+
+export interface QueueStatus {
+  queues: Array<{ name: string; counts: Record<string, number> }>;
+  workers: Array<{ workerId: string; step: string; ts: number }>;
+  hasActiveWorker: boolean;
+  checkedAt: string;
+  error?: string;
+}
+
+export interface AppSettings {
+  fetchMaxItemsPerBatch: number;
+  generateMaxItemsPerBatch: number;
+  publishMaxItemsPerBatch: number;
+  generateCostCapUsd: number;
+  circuitBreakerConsecutive: number;
+  circuitBreakerRatePct: number;
+  circuitBreakerMinSamples: number;
+  llmProvider: string;
+  llmModel: string;
+  hasLlmKey: boolean;
+  autoPublishEnabled: boolean;
+}
+
+export type SettingsPatch = Pick<AppSettings,
+  | "fetchMaxItemsPerBatch" | "generateMaxItemsPerBatch" | "publishMaxItemsPerBatch"
+  | "generateCostCapUsd" | "circuitBreakerConsecutive" | "circuitBreakerRatePct"
+  | "circuitBreakerMinSamples">;
+
+export interface Me {
+  id: string;
+  email: string;
+  role: string;
+  workspaceId: string;
 }

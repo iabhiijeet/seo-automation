@@ -40,6 +40,7 @@ export async function listBatchesHandler(req: any, res: any) {
     const result = await listBatches(user.workspaceId, {
       siteId: typeof req.query.siteId === "string" ? req.query.siteId : undefined,
       status: typeof req.query.status === "string" ? (req.query.status as any) : undefined,
+      step: ["FETCH", "GENERATE", "PUBLISH"].includes(req.query.step as string) ? (req.query.step as any) : undefined,
       limit: req.query.limit ? Number(req.query.limit) : undefined,
       cursor: typeof req.query.cursor === "string" ? req.query.cursor : undefined,
     });
