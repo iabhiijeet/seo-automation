@@ -11,8 +11,8 @@
 
 ## Commits
 - `faa5c3c` — Prompt #23: Queue and bulk
-- `1f5fc95` — feat: add Batches page with create and detail functionality (Prompt #24 implementation; committed on master)
-- Pending local follow-up (not committed in this session): #24 test/doc cleanup (`apps/web` batches/settings tests + unused-import fix, PROGRESS/PROMPTS/CHANGELOG/ARCHITECTURE/API/HANDOFF/BATCH_REPORT updates, `docs/BATCH_REPORT.md` recreated).
+- `1f5fc95` — feat: add Batches page with create and detail functionality (Prompt #24 implementation, committed before this session's finalization)
+- `2782a9c` — Prompt #24: Bulk UI and settings (follow-up: web tests + settings unused-import fix + docs/report finalization)
 
 ## Verification (real totals, 3 consecutive runs, identical)
 - API (`cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test`): **Test Files 24 passed (24), Tests 298 passed | 2 skipped (300)** — exit 0, runs 1/2/3 identical.
