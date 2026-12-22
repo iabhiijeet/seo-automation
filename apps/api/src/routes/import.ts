@@ -1,12 +1,11 @@
-import type { Response } from "express";
+
 import { z } from "zod";
 import multer from "multer";
-import { Prisma } from "@prisma/client";
 import { prisma } from "../lib/db";
 import { defaultRegistry } from "../connectors/registry";
-import type { SiteConfig, ConnectorCredentials } from "../connectors/types";
+import type { ConnectorCredentials } from "../connectors/types";
 import { ImportService, countByStatus as countByStatusHelper } from "../services/import";
-import { SnapshotService, fetchAndSnapshot } from "../services/snapshot";
+import { fetchAndSnapshot } from "../services/snapshot";
 import { getDecryptedCredentials } from "../services/siteCredentials";
 import { writeAuditLog } from "../services/auditLog";
 
@@ -279,7 +278,7 @@ export async function importListingHandler(req: any, res: any) {
   }
 
   let connector: any;
-  let credentials: ConnectorCredentials = {};
+  let credentials: ConnectorCredentials;
   try {
     const result = await buildConnectorForSite(id);
     connector = result.connector;
@@ -541,7 +540,7 @@ export async function fetchItemHandler(req: any, res: any) {
     credentials = (await getDecryptedCredentials(item.siteId)) as ConnectorCredentials;
   }
 
-  const connector = defaultRegistry.build(item.site.platform, {
+  const _connector = defaultRegistry.build(item.site.platform, {
     id: item.site.id,
     baseUrl: item.site.baseUrl,
     rateLimitPerMin: item.site.rateLimitPerMin,

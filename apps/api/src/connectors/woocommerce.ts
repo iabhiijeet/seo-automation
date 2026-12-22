@@ -1,6 +1,5 @@
 import type {
   Capabilities,
-  DryRunResult,
   ImageRef,
   ItemPatch,
   ItemRef,

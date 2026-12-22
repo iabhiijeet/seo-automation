@@ -7,10 +7,6 @@ import { usePathname } from "next/navigation";
 import { api, type ItemPage } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { CardHeader } from "@/components/ui/card";
-import { CardTitle } from "@/components/ui/card";
-import { CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -35,7 +31,7 @@ function statusBadge(status: string) {
 }
 
 export default function PublishingPage() {
-  const pathname = usePathname();
+  const _pathname = usePathname();
   const queryClient = useQueryClient();
   const siteId = selectedSiteIdCookie();
   const [tab, setTab] = React.useState<string>("approved");

@@ -1,6 +1,4 @@
 import type { Connector, SiteConfig, ConnectorCredentials } from "./types";
-import type { Capabilities, ItemPatch, ItemRef, NormalizedItem, DryRunResult, ImageRef } from "@siteseo/shared";
-import { NotFoundError } from "./errors";
 import { WooCommerceConnector } from "./woocommerce";
 import { GenericConnector } from "./generic";
 import { decrypt } from "../lib/crypto";

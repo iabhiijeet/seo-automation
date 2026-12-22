@@ -17,10 +17,10 @@ const TEST_ENV: Record<string, string> = {
   LLM_TIMEOUT_MS: "30000",
   LLM_MAX_RETRIES: "3",
   LLM_MAX_CONCURRENCY: "2",
-  // Queue tests use Redis logical DB 15 and a unique prefix per run. Never use
-  // development queue data.
+  // Queue tests use Redis logical DB 15 and a unique "test:" prefix per run.
+  // Never use development queue data.
   REDIS_URL: process.env.TEST_REDIS_URL ?? "redis://127.0.0.1:6379/15",
-  QUEUE_PREFIX: `ssa-test:${process.pid}:${Date.now()}`,
+  QUEUE_PREFIX: `test:ssa:${process.pid}:${Date.now()}`,
   WORKER_CONCURRENCY: "2",
 };
 
@@ -31,3 +31,29 @@ delete process.env.LLM_BASE_URL;
 for (const [key, value] of Object.entries(TEST_ENV)) {
   process.env[key] = value;
 }
+
+// Guard: queue tests must never run against the development Redis database.
+// Refuse unless REDIS_URL points at logical DB 15 (reserved for tests) or
+// QUEUE_PREFIX starts with "test:".
+const TEST_REDIS_DB = 15;
+
+function assertTestRedis(): void {
+  const url = process.env.REDIS_URL ?? "";
+  const prefix = process.env.QUEUE_PREFIX ?? "";
+  let dbIndex = 0;
+  try {
+    const seg = new URL(url).pathname.replace(/^\/+/, "");
+    if (seg !== "") dbIndex = Number(seg) || 0;
+  } catch {
+    // unparseable URL => treat as default DB 0 (unsafe)
+  }
+  const isTestDb = dbIndex === TEST_REDIS_DB;
+  const isTestPrefix = prefix.startsWith("test:");
+  if (!isTestDb && !isTestPrefix) {
+    throw new Error(
+      `Refusing to run tests: REDIS_URL "${url}" is not the reserved test logical DB ${TEST_REDIS_DB} and QUEUE_PREFIX "${prefix}" does not start with "test:". Set TEST_REDIS_URL to redis://127.0.0.1:6379/${TEST_REDIS_DB} or use a "test:" prefixed QUEUE_PREFIX.`
+    );
+  }
+}
+
+assertTestRedis();

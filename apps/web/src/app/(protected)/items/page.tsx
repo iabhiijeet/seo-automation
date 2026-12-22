@@ -4,7 +4,7 @@ import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { api, type Item, type ItemPage, type SystemStatus } from "@/lib/api";
+import { api, type ItemPage } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,8 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  parseItemsSearch, itemsSearchToParams, itemsUrl,
-  toggleId, selectAllOnPage, DEFAULT_ITEMS_STATE, type ItemsUrlState,
+  parseItemsSearch, itemsSearchToParams, toggleId, selectAllOnPage, DEFAULT_ITEMS_STATE, type ItemsUrlState,
 } from "@/lib/items-utils";
 import { BulkBatchPanel } from "@/components/bulk-batch-panel";
 
@@ -46,7 +45,10 @@ function useUrlItemsState(initial: ItemsUrlState): [ItemsUrlState, (next: Partia
   React.useEffect(() => {
     const p = parseItemsSearch(new URLSearchParams(window.location.search));
     const next = { ...initial, ...p, siteId: p.siteId || initial.siteId };
+    // One-time URL hydration of local filter state from the initial server-provided siteId.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional mount-only URL hydration
     if (next.siteId) setState(next);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-hydrate when initial.siteId changes
   }, [initial.siteId]);
 
   const update = React.useCallback((next: Partial<ItemsUrlState>) => {
@@ -70,7 +72,7 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 }
 
 export default function ItemsPage() {
-  const pathname = usePathname();
+  const _pathname = usePathname();
   const queryClient = useQueryClient();
   const [urlState, setUrlState] = useUrlItemsState({ ...DEFAULT_ITEMS_STATE, siteId: selectedSiteIdCookie() });
   const [selection, setSelection] = React.useState<Set<string>>(new Set());

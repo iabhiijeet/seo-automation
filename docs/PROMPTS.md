@@ -20,8 +20,8 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #13 | LLM provider abstraction | DONE (reconstructed) | [13-llm-provider-abstraction.md](prompts/13-llm-provider-abstraction.md) |
 | #13.5 | Stabilize tests and reconcile docs | DONE | [13.5-stabilize-tests-and-reconcile-docs.md](prompts/13.5-stabilize-tests-and-reconcile-docs.md) |
 | #14 | AI content generation layer | DONE | [14-ai-content-generation-layer.md](prompts/14-ai-content-generation-layer.md) |
-| #15 | Internal link suggestions | DONE | — |
-| #16 | Approve, publish, verify, rollback | DONE | — |
+| #15 | Internal link suggestions | DONE | [15-internal-link-suggestions.md](prompts/15-internal-link-suggestions.md) |
+| #16 | Approve, publish, verify, rollback | DONE | [16-publish-approve-verify-rollback.md](prompts/16-publish-approve-verify-rollback.md) |
 | #17 | Generic connector | DONE | [17-generic-connector.md](prompts/17-generic-connector.md) |
 | #18 | Frontend shell (apps/web) | DONE | [18-dashboard-shell.md](prompts/18-dashboard-shell.md) |
 | #19 | Sites page | DONE | [19-sites-page.md](prompts/19-sites-page.md) |
@@ -30,6 +30,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #22 | Publishing and failed pages | DONE | [22-publishing-failed-pages.md](prompts/22-publishing-failed-pages.md) |
 | #23 | Queue and bulk | DONE | [23-queue-and-bulk.md](prompts/23-queue-and-bulk.md) |
 | #24 | Bulk UI and settings | DONE | [24-bulk-ui-and-settings.md](prompts/24-bulk-ui-and-settings.md) |
+| #24.5 | Housekeeping | DONE | [24.5-housekeeping.md](prompts/24.5-housekeeping.md) |
 | #25 | Hardening | TODO | — |
 | #26 | Hardening | TODO | — |
 | #27 | Hardening | TODO | — |

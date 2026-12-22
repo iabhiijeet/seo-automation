@@ -39,7 +39,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Queue and batch processing (Prompt #23)
 
-- `src/queue/redis.ts` — shared ioredis client + queue prefix (`QUEUE_PREFIX`, default `ssa:` for dev; `ssa-test:<pid>:<ts>` in tests), Redis URL from `REDIS_URL`.
+- `src/queue/redis.ts` — shared ioredis client + queue prefix (`QUEUE_PREFIX`, default `ssa:` for dev; `test:ssa:<pid>:<ts>` in tests), Redis URL from `REDIS_URL`.
 - `src/queue/queues.ts` — BullMQ queues `fetch`, `generate`, `publish`; jobId `${siteId}:${step}:${itemId}` makes enqueue idempotent while a job is queued/running; job payloads contain only ids + step (never credentials or config).
 - `src/queue/limiter.ts` — Redis token bucket per site (`rateLimitPerMin`) and Redis concurrency slots per site (`concurrency`), so limits hold across worker restarts and processes; worker heartbeat keys with TTL.
 - `src/queue/batches.ts` — creates Batch/BatchItem records, resolves ids in chunks (never loads all into memory), enforces step eligibility and per-step caps, cost estimate/cap, pause/resume/cancel/retry-failed, progress/rate/ETA. All workspace scoped.
@@ -55,7 +55,8 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/globalSetup.ts` creates the `_test` database if missing and runs `prisma migrate deploy` against it.
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
-- `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` per run — tests never touch development queue data.
+- `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` (`test:ssa:<pid>:<ts>`) per run, and refuses to run when `REDIS_URL` is not logical DB 15 and the prefix does not start with `test:` — tests never touch development queue data.
+- Lint: ESLint 10 flat configs in the repo root, `apps/api`, `apps/web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended); `npm run lint` fails on errors (no `|| true`).
 - `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 24 test files, 298 passed, 2 skipped (300 total).
 
 ## Components (planned)

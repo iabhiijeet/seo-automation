@@ -6,7 +6,6 @@ import type { SiteConfig } from "../../connectors/types";
 import type { NormalizedItem } from "@siteseo/shared";
 import {
   approveContent,
-  rejectContent,
   editContent,
   publishItem,
   rollbackItem,
@@ -76,7 +75,7 @@ function buildConnector(opts: { allowImageAltWrite?: boolean; items?: Map<string
 }
 
 beforeAll(() => {
-  defaultRegistry.register("GENERIC", (config: SiteConfig) => fake);
+  defaultRegistry.register("GENERIC", (_config: SiteConfig) => fake);
 });
 
 async function seed(opts: { flagged?: boolean; allowImageAltWrite?: boolean } = {}) {

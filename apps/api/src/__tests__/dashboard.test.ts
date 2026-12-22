@@ -26,7 +26,7 @@ const PRODUCT: NormalizedItem = {
 
 let app: any;
 let cookie: string[];
-let workspaceId: string;
+let _workspaceId: string;
 let siteId: string;
 let seq = 0;
 
@@ -36,7 +36,7 @@ async function createUserAndLogin() {
   const password = `DashPass${seq}!`;
   await prisma.user.deleteMany({ where: { email } });
   const workspace = await prisma.workspace.create({ data: { name: `Dash Test Workspace ${seq}` } });
-  workspaceId = workspace.id;
+  _workspaceId = workspace.id;
   const hash = await hashPassword(password);
   await prisma.user.create({
     data: { email, passwordHash: hash, role: "admin", isActive: true, workspaceId: workspace.id },

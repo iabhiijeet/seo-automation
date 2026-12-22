@@ -1,5 +1,4 @@
 import { Prisma } from "@prisma/client";
-import { z } from "zod";
 import { prisma } from "../lib/db";
 import { defaultRegistry } from "../connectors/registry";
 import type { SiteConfig, ConnectorCredentials } from "../connectors/types";
@@ -7,12 +6,12 @@ import { getDecryptedCredentials } from "./siteCredentials";
 import { upsertLinkTargets } from "./linkTargets";
 import type { ItemRef } from "@siteseo/shared";
 
-const MAX_CSV_ROWS = 500;
-const MAX_CSV_FILE_SIZE = 2 * 1024 * 1024;
+const _MAX_CSV_ROWS = 500;
+const _MAX_CSV_FILE_SIZE = 2 * 1024 * 1024;
 const MAX_UNRESOLVED_DETAIL = 1000;
 const LISTING_PAGE_SIZE = 100;
 
-const CSV_IDENTIFIER_HEADERS = new Set([
+const _CSV_IDENTIFIER_HEADERS = new Set([
   "url",
   "slug",
   "id",

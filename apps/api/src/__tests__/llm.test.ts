@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "../lib/db";
 import { MockProvider } from "../services/llm/providers/mock";
 import { withResilience } from "../services/llm/resilience";
-import { createProvider, getDefaultProvider } from "../services/llm/index";
+import { getDefaultProvider } from "../services/llm/index";
 import { LLMError } from "../services/llm/errors";
 import { _resetEnvForTest } from "../config/env";
 
@@ -128,7 +128,7 @@ describe("LLM Provider Abstraction", () => {
 
       const mock = new MockProvider([]);
       const originalGenerate = mock.generate.bind(mock);
-      mock.generate = async (req: any) => {
+      mock.generate = async (_req: any) => {
         currentConcurrent++;
         maxConcurrent = Math.max(maxConcurrent, currentConcurrent);
         await gate;

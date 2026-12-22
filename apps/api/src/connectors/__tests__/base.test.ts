@@ -21,7 +21,7 @@ function makeCredentials(): ConnectorCredentials {
   return { apiKey: "sk_test_1234567890", secret: "super_secret_value" };
 }
 
-function makeItem(externalId: string): NormalizedItem {
+function _makeItem(externalId: string): NormalizedItem {
   return {
     externalId,
     contentType: "product",

@@ -8,7 +8,7 @@ import type { NormalizedItem } from "@siteseo/shared";
 
 const BASE_URL = "https://shop.test";
 
-function makeItem(externalId: string, title: string, slug: string, status?: string): NormalizedItem {
+function makeItem(externalId: string, title: string, slug: string, _status?: string): NormalizedItem {
   return {
     externalId,
     title,
@@ -29,7 +29,7 @@ function makeItem(externalId: string, title: string, slug: string, status?: stri
 let fake: FakeConnector;
 
 beforeAll(() => {
-  defaultRegistry.register("GENERIC", (config: SiteConfig) => fake);
+  defaultRegistry.register("GENERIC", (_config: SiteConfig) => fake);
 });
 
 async function seed() {

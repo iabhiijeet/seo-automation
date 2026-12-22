@@ -12,7 +12,7 @@ const nextConfig = {
       ],
     };
   },
-  webpack: (config, { isServer }) => {
+  webpack: (config, { isServer: _isServer }) => {
     config.resolve.alias["@"] = path.resolve(__dirname, "src");
     return config;
   },

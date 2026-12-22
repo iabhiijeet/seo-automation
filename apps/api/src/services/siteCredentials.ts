@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+
 import { encryptJson, decryptJson } from "../lib/crypto";
 import { prisma } from "../lib/db";
 import type { Site } from "@prisma/client";
@@ -7,10 +7,6 @@ import {
   wordpressCredentialsSchema,
   shopifyCredentialsSchema,
   genericCredentialsSchema,
-  type WooCommerceCredentials,
-  type WordPressCredentials,
-  type ShopifyCredentials,
-  type GenericCredentials,
 } from "@siteseo/shared";
 
 const CREDENTIAL_FIELDS_BY_PLATFORM: Record<string, string[]> = {

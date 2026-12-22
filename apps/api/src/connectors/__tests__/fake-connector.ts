@@ -1,7 +1,6 @@
 import type { ResolveResult } from "../types";
 import type {
   Capabilities,
-  DryRunResult,
   ImageRef,
   ItemPatch,
   ItemRef,

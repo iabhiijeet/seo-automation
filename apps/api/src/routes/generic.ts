@@ -44,7 +44,7 @@ interface ExportRow {
   imageAlt?: string;
 }
 
-async function latestApprovedContentByItem(siteId: string): Promise<Map<string, any>> {
+async function _latestApprovedContentByItem(siteId: string): Promise<Map<string, any>> {
   const contents = await prisma.generatedContent.findMany({
     where: { item: { siteId }, status: { in: ["APPROVED", "PUBLISHED"] as any } },
     orderBy: { version: "desc" },

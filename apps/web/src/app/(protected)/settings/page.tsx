@@ -25,6 +25,8 @@ export default function SettingsPage() {
   const [message, setMessage] = React.useState("");
 
   React.useEffect(() => {
+    // One-way initialization of form state when settings first load (guarded by values === null).
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional async query -> form hydration
     if (settings && values === null) setValues(settingsToForm(settings));
   }, [settings, values]);
 

@@ -1,6 +1,5 @@
 import { NextFunction, Request, Response } from "express";
 import { verifyToken } from "../lib/auth";
-import { env } from "../config/env";
 import { prisma } from "../lib/db";
 
 interface AuthRequest extends Request {

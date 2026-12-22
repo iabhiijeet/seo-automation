@@ -134,7 +134,7 @@ async function main() {
   );
   if (!appPasswordOk) {
     let errCode = "";
-    let errMsg = "";
+    let errMsg: string;
     try {
       const e = JSON.parse(usersMeResp.body);
       errCode = e.code || "";
@@ -210,9 +210,8 @@ async function main() {
       descChanged = metaValue(readBack.meta_data || [], "rank_math_description") === testDescription;
       focusChanged = metaValue(readBack.meta_data || [], "rank_math_focus_keyword") === testFocusKeyword;
       const newSeoScore = metaValue(readBack.meta_data || [], "rank_math_seo_score");
-      seoScoreChanged = newSeoScore !== backup.rank_math_title === undefined
-        ? newSeoScore !== (backup.product.meta_data || []).find((m: any) => m.key === "rank_math_seo_score")?.value
-        : false;
+      const originalSeoScore = (backup.product.meta_data || []).find((m: any) => m.key === "rank_math_seo_score")?.value;
+      seoScoreChanged = newSeoScore !== undefined && newSeoScore !== originalSeoScore;
       readBackOk = true;
     } else {
       console.log(`Read-back failed: ${readBackResp.status}`);
@@ -226,9 +225,9 @@ async function main() {
     // Public page check with cache-busting
     const cacheBust = `${permalink.includes("?") ? permalink + "&" : permalink + "?"}seo_test=${now}`;
     const pageResp = await fetchPublic(cacheBust);
-    let pageTitleMatch = false;
-    let pageDescMatch = false;
-    let pageOgTitleMatch = false;
+    let pageTitleMatch: boolean;
+    let pageDescMatch: boolean;
+    let pageOgTitleMatch: boolean;
 
     if (pageResp.ok) {
       const html = pageResp.body;
@@ -339,7 +338,6 @@ async function main() {
   // Final full diff
   console.log("\n=== Final diff: nothing else changed ===");
   const finalResp = await getProduct(PRODUCT_ID);
-  let finalDiffOk = false;
   if (finalResp.ok) {
     const final = JSON.parse(finalResp.body);
     const fields: Array<[string, any, any]> = [
@@ -360,7 +358,7 @@ async function main() {
       passFail(`Final diff: ${label} unchanged`, ok);
       if (!ok) allFieldsOk = false;
     }
-    finalDiffOk = allFieldsOk;
+    void allFieldsOk;
   } else {
     console.log(`Final read-back failed: ${finalResp.status}`);
   }

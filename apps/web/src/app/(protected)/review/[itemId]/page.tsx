@@ -1,13 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { api, type SystemStatus } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { CardHeader } from "@/components/ui/card";
@@ -26,7 +25,7 @@ function selectedSiteIdCookie(): string {
   return getCookie("ssa_site") ?? "";
 }
 
-function statusBadge(status: string) {
+function _statusBadge(status: string) {
   const variant: Record<string, "default" | "destructive" | "outline" | "secondary" | "success" | "warn" | "muted"> = {
     DRAFT: "muted", VALID: "warn", INVALID: "destructive", APPROVED: "secondary",
     REJECTED: "destructive", PUBLISHED: "success",
@@ -61,7 +60,7 @@ export default function ReviewDetailPage() {
   const [viewingVersionId, setViewingVersionId] = React.useState<string | null>(null);
   const [editedFields, setEditedFields] = React.useState<Record<string, unknown>>({});
   const [acknowledge, setAcknowledge] = React.useState(false);
-  const [publishConfirm, setPublishConfirm] = React.useState(false);
+  const [_publishConfirm, setPublishConfirm] = React.useState(false);
   const [dryRunResult, setDryRunResult] = React.useState<{ wouldSend: unknown; diffAgainstLive: unknown; alreadyPublished: boolean; imageAltSkipped: boolean } | null>(null);
   const [forceConfirm, setForceConfirm] = React.useState(false);
   const [saveMsg, setSaveMsg] = React.useState("");
@@ -107,6 +106,8 @@ export default function ReviewDetailPage() {
     || Array.isArray(qa.unverified) && qa.unverified.length > 0;
 
   React.useEffect(() => {
+    // One-way copy of the loaded content version into local editor state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional async query -> form hydration
     if (content && viewingVersionId === null) setEditedFields({ ...content.fields });
   }, [content, viewingVersionId]);
 
@@ -252,7 +253,7 @@ export default function ReviewDetailPage() {
                 {managedFields.map((f) => {
                   const val = fields[f.key];
                   const counter = fieldCounter(val, f.limit ?? 9999);
-                  const isEditing = editedFields[f.key] !== undefined && String(editedFields[f.key]) !== String(val);
+                  const _isEditing = editedFields[f.key] !== undefined && String(editedFields[f.key]) !== String(val);
                   return (
                     <div key={f.key} className="p-3 bg-white rounded border shadow-sm">
                       <div className="flex items-center justify-between mb-1">
@@ -334,7 +335,7 @@ export default function ReviewDetailPage() {
             <h4 className="text-xs font-semibold uppercase mb-2">Edit generated fields</h4>
             <div className="space-y-2">
               {managedFields.map((f) => {
-                const cur = String(fields[f.key] ?? "");
+                const _cur = String(fields[f.key] ?? "");
                 return (
                   <div key={f.key} className="space-y-1">
                     <Label className="text-xs">{f.label}</Label>

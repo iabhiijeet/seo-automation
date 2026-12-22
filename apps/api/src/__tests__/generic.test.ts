@@ -87,12 +87,12 @@ async function login(app: any) {
 
 describe("GenericConnector webhook", () => {
   let server: http.Server;
-  let base: string;
+  let _base: string;
 
   beforeAll(async () => {
     const s = startWebhookServer();
     server = s.server;
-    base = await listen(server);
+    _base = await listen(server);
   });
 
   afterAll(async () => {
@@ -224,7 +224,7 @@ describe("Generic import/export routes", () => {
 
   beforeEach(async () => {
     _resetEnvForTest();
-    const { workspace, user, site } = await makeWorkspaceUserSite({ webhookUrl: "https://hooks.example.com/hook" });
+    const { site } = await makeWorkspaceUserSite({ webhookUrl: "https://hooks.example.com/hook" });
     siteId = site.id;
     app = createApp();
     cookies = await login(app);

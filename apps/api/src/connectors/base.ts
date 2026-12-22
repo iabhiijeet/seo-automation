@@ -16,7 +16,6 @@ import {
   TransientError,
   ValidationError,
 } from "./errors";
-import type { ItemPatchInput } from "@siteseo/shared";
 
 const SECRET_QUERY_KEYS = new Set([
   "key",
@@ -359,7 +358,7 @@ export abstract class BaseConnector implements Connector {
     throw lastError ?? new TransientError("Request failed after max attempts");
   }
 
-  protected mapError(statusCode: number, headers: Record<string, string>, body: string): ConnectorError {
+  protected mapError(statusCode: number, headers: Record<string, string>, _body: string): ConnectorError {
     switch (statusCode) {
       case 401:
         return new AuthError("Authentication failed");

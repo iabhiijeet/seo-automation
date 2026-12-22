@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,7 +17,6 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
-  const router = useRouter();
   const callbackUrl = "/dashboard";
 
   const submit = async (e: React.FormEvent) => {
@@ -27,8 +25,10 @@ export default function Login() {
     setError("");
     try {
       await api.post("/api/auth/login", { email, password });
+      // Full reload intentionally refreshes server-rendered session state after login.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- post-login full reload
       window.location.assign(callbackUrl.startsWith("/") ? callbackUrl : "/dashboard");
-    } catch (err: any) {
+    } catch (_err: any) {
       setError("Invalid email or password.");
     } finally {
       setPending(false);

@@ -8,7 +8,7 @@ export async function writeAuditLog(
   entityType: string,
   entityId: string,
   details: Record<string, unknown> | null,
-  ip?: string
+  _ip?: string
 ) {
   await prisma.auditLog.create({
     data: {

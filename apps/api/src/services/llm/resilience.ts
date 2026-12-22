@@ -1,5 +1,5 @@
 import { LLMProvider, LLMRequest, LLMResponse } from "./types";
-import { LLMError, isRetryableError } from "./errors";
+import { LLMError } from "./errors";
 import { prisma } from "../../lib/db";
 
 function sleep(ms: number): Promise<void> {

@@ -129,7 +129,7 @@ async function main() {
   console.log(`APP PASSWORD CHECK (wp/v2/users/me): ${usersMeResp.ok ? "200 OK" : `${usersMeResp.status}`}`);
   if (!usersMeResp.ok) {
     let errCode = "";
-    let errMsg = "";
+    let errMsg: string;
     try {
       const e = JSON.parse(usersMeResp.body);
       errCode = e.code || "";
@@ -179,7 +179,7 @@ async function main() {
   });
 
   let sharedWithOtherProducts = false;
-  let productsContainingImage: string[] = [];
+  const productsContainingImage: string[] = [];
   if (listResp.ok) {
     try {
       const products = JSON.parse(listResp.body);
@@ -294,7 +294,7 @@ async function main() {
 
   // Verify product images unchanged via wc/v3
   const finalProductResp = await getProduct(PRODUCT_ID);
-  let imagesUnchanged = false;
+  let imagesUnchanged: boolean;
   if (finalProductResp.ok) {
     const finalProduct = JSON.parse(finalProductResp.body);
     const origImageIdsSrc = (product.images || []).map((img: any) => ({ id: img.id, src: img.src }));

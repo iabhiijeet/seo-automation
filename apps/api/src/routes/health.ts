@@ -3,7 +3,7 @@ import { prisma } from "../lib/db";
 
 export async function healthHandler(_req: Request, res: Response) {
   const uptime = process.uptime();
-  let dbStatus = "disconnected";
+  let dbStatus: string;
   let dbLatencyMs: number | null = null;
 
   try {

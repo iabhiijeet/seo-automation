@@ -1,7 +1,7 @@
-import { expect } from "vitest";
+import "vitest";
 
 declare module "vitest" {
-  interface Assertion<T = any> {
+  interface Assertion<_T = any> {
     toBeInTheDocument(): void;
   }
 }

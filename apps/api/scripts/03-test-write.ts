@@ -71,7 +71,7 @@ function passFail(label: string, ok: boolean, detail?: string) {
   console.log(`${ok ? "PASS" : "FAIL"} ${label}${detail ? ` — ${detail}` : ""}`);
 }
 
-function arraysEqualUnordered(a: any[], b: any[], key: string): boolean {
+function _arraysEqualUnordered(a: any[], b: any[], key: string): boolean {
   if (a.length !== b.length) return false;
   const aKeys = (a as any[]).map((x) => x[key]).sort();
   const bKeys = (b as any[]).map((x) => x[key]).sort();

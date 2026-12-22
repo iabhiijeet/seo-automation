@@ -9,9 +9,7 @@ import { CardHeader } from "@/components/ui/card";
 import { CardTitle } from "@/components/ui/card";
 import { CardContent } from "@/components/ui/card";
 import { CardDescription, CardFooter } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
 
 const ITEM_STATUSES: { key: string; label: string }[] = [
   { key: "PENDING", label: "Pending" },
@@ -25,7 +23,7 @@ const ITEM_STATUSES: { key: string; label: string }[] = [
   { key: "FAILED", label: "Failed" },
 ];
 
-const STATUS_VARIANT: Record<string, string> = {
+const _STATUS_VARIANT: Record<string, string> = {
   PENDING: "muted",
   FETCHING: "outline",
   GENERATING: "outline",

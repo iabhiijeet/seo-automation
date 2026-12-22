@@ -1,8 +1,7 @@
 import { Prisma, type BatchStep, type BatchStatus } from "@prisma/client";
 import { prisma } from "../lib/db";
-import { enqueueJob, getQueue, removeQueuedJob, type JobPayload } from "./queues";
+import { enqueueJob, removeQueuedJob, type JobPayload } from "./queues";
 import { getSettings, maxItemsForStep } from "./settings";
-import { getDefaultProvider } from "../services/llm";
 import { estimateCost } from "../ai/cost";
 import { livePublishAllowed } from "../services/publish";
 import { defaultRegistry } from "../connectors/registry";
@@ -164,7 +163,7 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
   if (step === "PUBLISH") {
     // Refuse to start PUBLISH batch when live publishing is off and connector is not fake.
     if (!livePublishAllowed() && defaultRegistry.isRegistered(site.platform)) {
-      let isFake = false;
+      let isFake: boolean;
       try {
         const connector = defaultRegistry.build(site.platform, {
           id: site.id, baseUrl: site.baseUrl, platform: site.platform, seoPlugin: site.seoPlugin,

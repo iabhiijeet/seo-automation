@@ -20,6 +20,8 @@ export function ClientShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     handleUnauthorized(() => {
       clearSelectedSiteId();
+      // Full reload on unauthorized clears client state and redirects to login.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload on 401
       window.location.assign("/login");
     });
   }, []);

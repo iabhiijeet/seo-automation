@@ -4,10 +4,8 @@ import { z } from "zod";
 import { encryptJson } from "../lib/crypto";
 import { prisma } from "../lib/db";
 import {
-  setCredentials,
   getDecryptedCredentials,
   mergeAndSetCredentials,
-  credentialStatus,
   serializeSite,
 } from "../services/siteCredentials";
 import { defaultRegistry } from "../connectors/registry";
@@ -115,8 +113,7 @@ function normalizeBaseUrl(url: string): string {
   }
 
   // Normalize: remove trailing slash
-  let result = u.origin;
-  return result;
+  return u.origin;
 }
 
 function defaultSeoPlugin(platform: string): string {
@@ -145,7 +142,7 @@ async function writeAuditLog(
   entityType: string,
   entityId: string,
   details: Record<string, unknown> | null,
-  ip: string | undefined
+  _ip: string | undefined
 ) {
   await prisma.auditLog.create({
     data: {
@@ -586,7 +583,7 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
       capabilities: connector.capabilities,
       writableFields: connector.writableFields,
     };
-  } catch (err) {
+  } catch (_err) {
     result = {
       ok: false,
       status: "ERROR",

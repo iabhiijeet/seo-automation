@@ -7,7 +7,7 @@ describe("BullMQ queue plumbing", () => {
   it("uses the three named queues with the configured prefix", () => {
     const names = getAllQueues().map((q) => q.name).sort();
     expect(names).toEqual(["fetch", "generate", "publish"]);
-    expect(getQueuePrefix()).toMatch(/^ssa-test:/);
+    expect(getQueuePrefix()).toMatch(/^test:/);
     expect(process.env.REDIS_URL).toMatch(/\/15$/); // isolated test logical DB, never dev data
     expect(getRedis()).toBeTruthy();
   });

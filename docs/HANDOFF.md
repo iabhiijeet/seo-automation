@@ -2,52 +2,48 @@
 
 ## Current state
 
-All prompts **#0–#24 are DONE** on `master`. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs) plus the full UI (#18–#22), the BullMQ queue/batch layer (#23), and the bulk/settings UI (#24) are implemented. Prompt **#25 (Hardening)** is next.
+Prompts **#0–#24.5 are DONE** on `master`. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs), the full UI (#18–#22), the BullMQ queue/batch layer (#23), bulk/settings UI (#24), and housekeeping (#24.5) are implemented. Prompt **#25 (Hardening)** is next.
+
+### Prompt #24.5 housekeeping results
+
+- **Lint is real**: ESLint 10 flat configs in repo root, `apps/api`, `apps/web` (Next.js + react-hooks rules), `packages/shared` (typescript-eslint recommended). No `|| true` in lint scripts. `npm run lint` exits 0 in all three workspaces.
+- **Generated artifacts untracked**: `apps/web/tsconfig.tsbuildinfo` was removed from the index; `.gitignore` covers `*.tsbuildinfo`, `.next/`, `dist/`, `coverage/`, `scripts/out/`. `git status` is clean after a full build.
+- **Repo state**: `docs/BATCH_REPORT.md` is committed; `docs/PROGRESS.md` rows 14–24 match the prompt numbering; `docs/prompts/` and `docs/PROMPTS.md` have files for 14–24 (added `16-publish-approve-verify-rollback.md` as tracked and `24.5-housekeeping.md`).
+- **Queue test isolation**: `apps/api/src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 (`TEST_REDIS_URL` override) and `QUEUE_PREFIX=test:ssa:<pid>:<ts>`. Guard `assertTestRedis()` refuses to run unless the URL uses logical DB 15 or the prefix starts with `test:`. `setupCleanup.ts` deletes only `${QUEUE_PREFIX}*`.
+- **Safety audit**: `docs/SAFETY_AUDIT.md` answers (a)–(h) with files and test names; all eight properties hold. No behaviour changed.
 
 ### Backend (apps/api)
 
 - `src/app.ts` — Express app: helmet, CORS disabled by default, pino-http redacted logging, 1MB JSON body, request-id, cookie-parser, CSRF protection, deny-by-default auth, routes, 404 + centralized error handler.
-- `src/server.ts` — HTTP server entrypoint, fail-fast env validation, uncaught exception/unhandled rejection handlers. Separate from the worker.
-- `src/worker.ts` — **worker entrypoint** (`npm run start:worker`): validates env, requires `REDIS_URL`, starts per-queue workers, graceful shutdown on SIGINT/SIGTERM (finish current jobs, close connections, clear heartbeats).
-- `src/config/env.ts` — zod env validation. `REDIS_URL` optional here (required at worker start); `loadEnv(source?)` for tests.
-- `src/logger.ts`, `src/middleware/{requestId,errorHandler,auth}.ts` — logging, request id, errors, loadUser/requireAuth/requireRole/csrfProtection.
-- `src/routes/` — health, auth, sites, import, generic, links, publish, dashboard, **batches**, **settings**.
-  - `auth.ts` — login/logout/me; login rate limit is now **Redis-backed** (5 failures / 15 min per IP+email), in-memory fallback when `REDIS_URL` is unset.
-  - `batches.ts` — POST/GET `/api/batches`, GET `/api/batches/:id`, POST `/api/batches/:id/{pause,resume,cancel,retry-failed}`, GET `/api/queues/status`. All auth/workspace/zod/CSRF compliant.
-  - `settings.ts` — GET `/api/settings` (redacted, no secrets, `autoPublishEnabled: false`) and admin-only PATCH.
-- `src/queue/` — **Prompt #23**:
-  - `redis.ts` — ioredis singleton, `REDIS_URL`, `QUEUE_PREFIX`, shared/test connections.
-  - `queues.ts` — BullMQ `fetch`/`generate`/`publish` queues, jobId `${siteId}:${step}:${itemId}` (duplicate suppression while queued/running), payloads are ids/step only.
-  - `limiter.ts` — Redis token bucket per site (`rateLimitPerMin`) + Redis concurrency slots per site (`concurrency`) + worker heartbeat keys with TTL.
-  - `settings.ts` — safe guard defaults (`fetch 500`, `generate 200`, `publish 50`, cost cap `$5`, CB 5 consecutive / 30% after 10).
-  - `batches.ts` — create (chunked id resolution, eligibility per step, dryRun, cost estimate/cap), get/list/items, pause/resume/cancel/retry-failed, progress/rate/ETA, workspace scoping.
-  - `worker.ts` — one Worker per queue, injectable service object calling existing `fetchAndSnapshot` / `GenerationService.run` / `publishItem`; jittered exponential backoff for transient errors, no retry for validation/auth/permission/conflict, `RateLimitError.retryAfterMs` delays, circuit breaker, site pause on repeated 401/403/429, cost-cap stop, stalled recovery, graceful shutdown.
-- `src/services/` — siteCredentials, import, snapshot, auditLog, publish (ALLOW_LIVE_PUBLISH guard, conflict/dryRun/idempotent/verify/rollback), llm/ providers + resilience, linkTargets.
+- `src/server.ts` — HTTP server entrypoint, fail-fast env validation, uncaught exception/unhandled rejection handlers.
+- `src/worker.ts` — worker entrypoint (`npm run start:worker`): validates env, requires `REDIS_URL`, starts per-queue workers, graceful shutdown.
+- `src/config/env.ts` — zod env validation; `loadEnv(source?)` for tests.
+- `src/routes/` — health, auth, sites, import, generic, links, publish, dashboard, batches, settings.
+- `src/queue/` — `redis.ts`, `queues.ts`, `limiter.ts`, `settings.ts`, `batches.ts`, `worker.ts`.
+- `src/services/` — siteCredentials, import, snapshot, auditLog, publish, llm/, linkTargets.
 - `src/ai/` — generation layer with inputHash idempotency, validators, cost table, input builder.
-- `src/connectors/` — interface, BaseConnector (redacted logging, retries/Retry-After/rate/concurrency/allow-list), registry (`WOOCOMMERCE`, `GENERIC`), WooCommerce + Rank Math, Generic (HMAC webhook + SSRF guard), FakeConnector (test only, `isFake = true`).
-- `prisma/schema.prisma` — full data model incl. **Batch/BatchItem/Settings** (migration `20261220100000_batches_and_settings`). See DATA_MODEL.md.
-- CLI scripts (`npm run site:test | import:all | import:csv | site:counts | snapshot:fetch | ai:generate | ai:batch`), all `--env-file-if-exists=.env`.
+- `src/connectors/` — interface, BaseConnector, registry (`WOOCOMMERCE`, `GENERIC`), WooCommerce + Rank Math, Generic (HMAC webhook + SSRF guard), FakeConnector (`isFake = true`).
+- `prisma/schema.prisma` — full data model incl. Batch/BatchItem/Settings.
+- CLI scripts (`site:test | import:all | import:csv | site:counts | snapshot:fetch | ai:generate | ai:batch`).
 
 ### Frontend (apps/web) — UI only
 
-- `(protected)/layout.tsx` — sidebar (Dashboard/Sites/Items/Review/Publishing/Batches/Failed/Settings), header, site switcher (`ssa_site` cookie + `?siteId=`), SystemBanner from `/api/system/status`.
-- `dashboard`, `sites`, `items` (batch-based bulk actions via `/api/batches`), `review`, `review/[itemId]`, `publishing`, `failed` (batch-based bulk retry), `batches` (list/create dry-run preview + detail/progress/ETA/results + pause/resume/cancel/retry-failed + no-worker banner), `settings` (redacted runtime values + admin-only PATCH guard form + live-publishing-off indicator).
-- `src/lib/api.ts` — typed client (`credentials: include`, `X-Requested-With: ssa` on writes, `ApiError`, 401 → `/login`) including batch/queue/settings/me methods.
-- Pure logic in `src/lib/{sites-form,items-utils,sanitize,batches-utils,settings-form}.ts`.
+- `(protected)/layout.tsx` — sidebar, header, site switcher, SystemBanner.
+- Pages: dashboard, sites, items, review, review/[itemId], publishing, failed, batches, batches/[id], settings.
+- `src/lib/api.ts` typed client; pure logic in `src/lib/{sites-form,items-utils,sanitize,batches-utils,settings-form}.ts`.
 
 ## Testing (deterministic)
 
 - Dedicated `siteseo_test` database; resolved DB name must end in `_test`.
-- `globalSetup` creates the test DB and applies Prisma migrations; `setupEnv.ts` sets all test env in one place; `setupCleanup.ts` truncates all tables **and deletes only this run's Redis keys** (`QUEUE_PREFIX`, logical DB 15) after every test.
-- Queue tests use **real Redis on logical DB 15** with a unique prefix (`ssa-test:<pid>:<ts>`) — never development queue data. FakeConnector + Mock provider only. No live site/LLM writes. `LIVE_WOO_TEST` / `LLM_LIVE_TEST` are not set.
-- `vitest` runs files serially (`fileParallelism: false`, single fork).
+- `globalSetup` creates the test DB and applies migrations; `setupEnv.ts` sets all test env in one place; `setupCleanup.ts` truncates all tables and deletes only this run's Redis keys (`test:ssa:<pid>:<ts>` prefix, DB 15) after every test.
+- Queue tests refuse to run unless `REDIS_URL` logical DB is 15 or `QUEUE_PREFIX` starts with `test:`. FakeConnector + Mock provider only.
 - Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test`
-- Latest full totals (3 consecutive identical runs): **API 298 passed | 2 skipped (300), 24 test files**; **web 63 passed (63), 11 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
-- Checks: `cd apps/api && npm run typecheck` and `npm run build` pass; `npm run lint` exits 0 (the script appends `|| true`; ESLint 10 has no flat config yet); `cd apps/web && npm run typecheck && npm run build` pass.
+- Latest totals (3 consecutive identical runs): **API 298 passed | 2 skipped (300), 24 test files**; **web 63 passed (63), 11 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
+- Checks: `cd apps/api && npm run typecheck && npm run lint`; `cd apps/web && npm run typecheck && npm run lint && npm run build`; `cd packages/shared && npm run lint`.
 
 ## Last completed prompt
 
-Prompt #24: Bulk UI and settings. Batches UI (list/create dry-run preview/detail/controls/no-worker banner), batch-based bulk flows on Items/Failed, and a real Settings page (redacted values, `hasLlmKey` boolean only, admin-only PATCH, live-publishing-off indicator). No dev server or worker left running.
+Prompt #24.5: housekeeping (lint configs, untrack caches, repo state check, queue test guard, safety audit, 3x checks). No dev server or worker left running.
 
 ## Next prompt: #25 — Hardening
 
@@ -56,7 +52,7 @@ Start the hardening batch. Scope only the prompt you are given (do not build ahe
 ## Safety rules (standing)
 
 - Never write to a live website and never call a real LLM in tests or verification. Do not set `LIVE_WOO_TEST`, `LLM_LIVE_TEST`, or `ALLOW_LIVE_PUBLISH` in committed files or the test env.
-- Use `FakeConnector` and Mock provider only. Tests isolate Redis by logical DB + unique prefix; no secrets in files/logs/commits.
+- Use `FakeConnector` and Mock provider only. Tests isolate Redis by logical DB + unique `test:` prefix; no secrets in files/logs/commits.
 - `apps/web` is UI only; business logic lives in `apps/api`. New API routes call services.
 - DONE = typecheck, lint, `next build`, and FULL api+web suites pass 3 runs in a row with identical totals. Never delete/skip/weaken tests. No dev server or worker left running.
 - Stay on current branch (`master`). No new branches, merges or push.
@@ -90,7 +86,6 @@ GENERIC sites have no API: reads come from imported items; writes go to a config
 - Prompt #6 alt-text write side effect (description auto-updated) is handled by preserving the original description; public alt was not visible due to LiteSpeed caching.
 - WooCommerce bulk update limits for ~13,599 products still need a careful live plan.
 - Shopify auth flow untested; target-site CORS behavior unknown (server-to-server assumed).
-- ESLint flat config missing; `npm run lint` is effectively a no-op (exit 0).
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested; empty/deleted Rank Math meta key behavior not tested.
 
 ## How to run the project
@@ -106,10 +101,12 @@ npm run dev                          # HTTP API on :4000
 npm run start:worker                 # separate process for batch jobs
 TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test
 npm run typecheck
+npm run lint
 
 cd ../web
 npm run dev
 npm test
 npm run typecheck
+npm run lint
 npm run build
 ```

@@ -1,7 +1,7 @@
 import { prisma } from "../lib/db";
 import { defaultRegistry } from "../connectors/registry";
 import { getDecryptedCredentials } from "./siteCredentials";
-import type { SiteConfig, ConnectorCredentials } from "../connectors/types";
+import type { ConnectorCredentials } from "../connectors/types";
 import type { ItemRef } from "@siteseo/shared";
 import { buildLinkTargets, MAX_LINKS_PER_ITEM } from "../ai/links";
 

@@ -69,7 +69,7 @@ export function selectAllOnPage(ids: string[], current: Set<string>): Set<string
   return allSelected ? new Set() : new Set(ids);
 }
 
-export function capBulkIds<T extends { id: string }>(ids: string[]): string[] {
+export function capBulkIds(ids: string[]): string[] {
   return ids.slice(0, BULK_CAP);
 }
 

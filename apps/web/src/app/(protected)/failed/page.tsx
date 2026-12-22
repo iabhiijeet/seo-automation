@@ -3,11 +3,10 @@
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { api, type Item, type ItemPage } from "@/lib/api";
+import { api, type ItemPage } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { toggleId, selectAllOnPage } from "@/lib/items-utils";
 import { BulkBatchPanel } from "@/components/bulk-batch-panel";
 
@@ -33,7 +32,7 @@ export default function FailedPage() {
   });
 
   const items = data?.items ?? [];
-  const total = data?.total ?? 0;
+  const _total = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 0;
 
   const retry = useMutation({

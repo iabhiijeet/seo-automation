@@ -4,7 +4,7 @@ import { prisma } from "../lib/db";
 import { fetchAndSnapshot } from "../services/snapshot";
 import { GenerationService } from "../ai/service";
 import { publishItem } from "../services/publish";
-import { getRedis, newRedisConnection, getQueuePrefix, type QueueName, QUEUE_NAMES } from "./redis";
+import { getRedis, newRedisConnection, getQueuePrefix, QUEUE_NAMES } from "./redis";
 import { acquireSiteConcurrency, acquireSiteToken, releaseSiteConcurrency, writeHeartbeat, deleteHeartbeats } from "./limiter";
 import { getSettings } from "./settings";
 import { getDefaultProvider } from "../services/llm";
@@ -205,7 +205,7 @@ async function handlePublish(payload: JobPayload, services: WorkerServices) {
   const site = await prisma.site.findUnique({ where: { id: item.siteId } });
   if (!site) return { skipped: "site_not_found" };
   if (!services.livePublishAllowed() && defaultRegistry.isRegistered(site.platform)) {
-    let isFake = false;
+    let isFake: boolean;
     try {
       const connector = defaultRegistry.build(site.platform, {
         id: site.id, baseUrl: site.baseUrl, platform: site.platform, seoPlugin: site.seoPlugin,
@@ -247,7 +247,7 @@ export async function processJob(job: Job<JobPayload>, services: WorkerServices 
     await markItemDone(payload.batchId, payload.itemId, "SKIPPED", runnable.reason);
     return { skipped: runnable.reason };
   }
-  const batch = runnable.batch;
+  const _batch = runnable.batch;
 
   // Per-site pause on repeated 401/403/429-after-retries: check site status.
   const site = await prisma.site.findUnique({ where: { id: payload.siteId }, select: { id: true, status: true, rateLimitPerMin: true, concurrency: true, platform: true } });

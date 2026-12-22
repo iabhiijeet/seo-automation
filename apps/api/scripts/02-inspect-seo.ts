@@ -146,7 +146,7 @@ async function main() {
   console.log(`  status: ${usersMeResp.status}`);
   if (!usersMeResp.ok) {
     let errorCode = "";
-    let errorMessage = "";
+    let errorMessage: string;
     try {
       const err = JSON.parse(usersMeResp.body);
       errorCode = err.code || "";

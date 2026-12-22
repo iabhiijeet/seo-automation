@@ -10,7 +10,6 @@
     "moduleResolution": "bundler",
     "strict": true,
     "ignoreDeprecations": "6.0",
-    "baseUrl": ".",
     "jsx": "preserve",
     "esModuleInterop": true,
     "skipLibCheck": true,

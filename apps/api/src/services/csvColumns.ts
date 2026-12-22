@@ -27,7 +27,7 @@ export function planCsvColumns(
 
   const hasMultipleColumns = lines.some((l) => l.length > 1);
 
-  let headers: string[] | null = null;
+  let headers: string[] | null;
   let dataLines: string[][];
 
   if (opts.headerExplicit) {

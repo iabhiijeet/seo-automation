@@ -46,7 +46,7 @@ export default function BatchDetailPage() {
     onError: (err: any) => setActionError(err?.safeMessage ?? err?.message ?? "Action failed"),
   });
 
-  const batch: Batch | undefined = data ? (({ items, ...rest }) => rest)(data) as Batch : undefined;
+  const batch: Batch | undefined = data ? (({ ...rest }) => rest)(data) as Batch : undefined;
   const results: BatchItemPage | undefined = data?.items;
   const counts: Record<BatchItemStatus, number> = batch?.counts ?? { QUEUED: 0, RUNNING: 0, DONE: 0, FAILED: 0, SKIPPED: 0 };
 

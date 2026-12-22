@@ -5,7 +5,6 @@ import type {
   ItemPatch,
   ItemRef,
   NormalizedItem,
-  SeoAdapter,
 } from "@siteseo/shared";
 
 export interface SiteConfig {

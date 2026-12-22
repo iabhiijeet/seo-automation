@@ -1,7 +1,4 @@
 import { PrismaClient } from "@prisma/client";
-import { decryptJson } from "../src/lib/crypto";
-import { defaultRegistry } from "../src/connectors/registry";
-import type { SiteConfig, ConnectorCredentials } from "../src/connectors/types";
 import { GenerationService } from "../src/ai/service";
 
 const prisma = new PrismaClient();

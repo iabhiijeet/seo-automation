@@ -85,9 +85,7 @@ async function main() {
   const connector = defaultRegistry.build(site.platform, config, credentials);
   const service = new ImportService(siteId, site, connector, credentials);
 
-  let cancelled = false;
   const shutdown = () => {
-    cancelled = true;
     service.cancel();
   };
 

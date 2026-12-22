@@ -121,7 +121,7 @@ async function main() {
     let credentials: ConnectorCredentials;
     try {
       credentials = decryptJson<ConnectorCredentials>(site.encryptedCredentials);
-    } catch (err) {
+    } catch (_err) {
       console.error("Failed to decrypt credentials");
       process.exit(1);
     }

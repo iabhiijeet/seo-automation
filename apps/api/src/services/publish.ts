@@ -409,7 +409,7 @@ async function restoreOriginal(connector: Connector, item: any, originalPatch: M
 }
 
 export async function rollbackItem(opts: { itemId: string; force?: boolean; userId?: string; workspaceId: string }) {
-  const { site, connector } = await getConnectorByItem(opts.itemId);
+  const { connector } = await getConnectorByItem(opts.itemId);
   assertLivePublishAllowed(connector, "rollback");
 
   const item = await prisma.item.findUnique({ where: { id: opts.itemId } });

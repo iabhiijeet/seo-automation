@@ -134,7 +134,7 @@ export class SnapshotService {
       const rawObj = scrubbedRaw as Record<string, unknown>;
       const keys = Object.keys(rawObj);
       keptKeys = [];
-      let currentData: Record<string, unknown> = {};
+      const currentData: Record<string, unknown> = {};
       let currentSize = 2; // "{}"
 
       for (const key of keys) {

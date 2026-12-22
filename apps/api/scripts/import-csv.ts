@@ -267,7 +267,7 @@ async function main() {
   await prisma.$disconnect();
 }
 
-function colToIndex(col: string): number | null {
+function _colToIndex(col: string): number | null {
   let n = 0;
   for (const ch of col.toUpperCase()) {
     if (ch < "A" || ch > "Z") return null;

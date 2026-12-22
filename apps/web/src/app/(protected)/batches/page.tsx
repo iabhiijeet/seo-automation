@@ -36,6 +36,8 @@ export default function BatchesPage() {
 
   React.useEffect(() => {
     const parsed = parseBatchesSearch(new URLSearchParams(window.location.search));
+    // One-time URL + cookie hydration of local filter state on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional mount-only URL hydration
     setState({ ...parsed, siteId: parsed.siteId || selectedSiteIdCookie() });
   }, []);
 

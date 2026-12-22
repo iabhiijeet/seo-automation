@@ -200,7 +200,7 @@ describe("GenerationService", () => {
   });
 
   it("low-trust existing description is marked in the prompt", async () => {
-    const { item } = await seed();
+    const { item: _item } = await seed();
     const provider = makeMock(JSON.stringify(VALID_OUTPUT));
     const service = new GenerationService(provider as any);
 

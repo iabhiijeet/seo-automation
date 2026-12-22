@@ -100,11 +100,11 @@ describe("Import and Snapshots", () => {
 
   describe("ImportService - upsertItemRef", () => {
     it("creates a new item with status PENDING", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -137,11 +137,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("updates existing item without changing status or snapshots", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -155,7 +155,7 @@ describe("Import and Snapshots", () => {
       });
 
       // Create an existing item with status APPROVED
-      const existing = await prisma.item.create({
+      const _existing = await prisma.item.create({
         data: {
           siteId: site.id,
           externalId: "ext-1",
@@ -187,11 +187,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("unique constraint holds for (siteId, externalId, contentType)", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -221,11 +221,11 @@ describe("Import and Snapshots", () => {
 
   describe("ImportService - importFromListing", () => {
     it("pages through items and saves cursor after each page", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -264,11 +264,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("resumes from last cursor of unfinished run", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -316,11 +316,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("marks CANCELLED and keeps cursor when cancelled", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -375,11 +375,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("cursor mid-page limit does not skip or repeat items on resume (page-number cursor)", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -450,11 +450,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("marks FAILED with cursor kept when connector throws", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -488,11 +488,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("does not call any write methods of the connector", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -526,11 +526,11 @@ describe("Import and Snapshots", () => {
 
   describe("ImportService - importFromRows", () => {
     it("imports mixed IDs, URLs, and slugs", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -567,11 +567,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("handles blank lines and duplicates in file", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -610,11 +610,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("handles duplicates already in DB", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -652,11 +652,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("never aborts on bad row - returns unresolved with reason", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -693,17 +693,17 @@ describe("Import and Snapshots", () => {
 
   describe("SnapshotService - fetchAndSnapshot", () => {
     it("stores original snapshot once and is idempotent", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
       });
 
-      const { SnapshotService, fetchAndSnapshot } = await import("../services/snapshot.js");
+      const { SnapshotService } = await import("../services/snapshot.js");
 
       const workspace = await prisma.workspace.create({ data: { name: "WS" } });
       const site = await prisma.site.create({
@@ -751,11 +751,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("refresh adds a new snapshot without touching the first", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -815,11 +815,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("does not change status of AWAITING_APPROVAL item", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -864,11 +864,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("sets FAILED with safe lastError when connector throws", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -914,11 +914,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("scrubs secret-like keys from raw JSON", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -976,11 +976,11 @@ describe("Import and Snapshots", () => {
     });
 
     it("truncates oversized raw JSON and records truncation", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials);
@@ -1034,7 +1034,7 @@ describe("Import and Snapshots", () => {
     });
 
     it("scrubs secret-like keys: consumerKey, consumerSecret, wpAppPassword, nested, arrays", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { SnapshotService } = await import("../services/snapshot.js");
@@ -1109,7 +1109,7 @@ describe("Import and Snapshots", () => {
     });
 
     it("truncated raw JSON is always valid JSON", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { SnapshotService } = await import("../services/snapshot.js");
@@ -1172,7 +1172,7 @@ describe("Import and Snapshots", () => {
     });
 
     it("small raw payloads are stored unchanged", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { SnapshotService } = await import("../services/snapshot.js");
@@ -1214,7 +1214,7 @@ describe("Import and Snapshots", () => {
     });
 
     it("normalized data exceeding limit throws clear error", async () => {
-      const app = await createAppWithFakeConnector();
+      const _app = await createAppWithFakeConnector();
       await createAuthenticatedUser();
 
       const { SnapshotService } = await import("../services/snapshot.js");
@@ -1571,7 +1571,7 @@ describe("Import and Snapshots", () => {
     it("fetches and snapshots an item", async () => {
       // Register fake connector with items
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         const items = new Map<string, NormalizedItem>();
@@ -1635,7 +1635,7 @@ describe("Import and Snapshots", () => {
     it("imports with limit parameter (max 100)", async () => {
       // Need to register fake connector with items for this app instance
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         const items = new Map<string, NormalizedItem>();
@@ -1705,7 +1705,7 @@ describe("Import and Snapshots", () => {
     it("returns counts for WOOCOMMERCE platform", async () => {
       // Register fake connector with totals
       const { createApp: createAppFresh } = await import("../app.js");
-      const freshApp = createAppFresh();
+      const _freshApp = createAppFresh();
       const { defaultRegistry: reg } = await import("../connectors/registry.js");
       reg.register("WOOCOMMERCE", (config: any, credentials: any) => {
         return new FakeConnector(config, credentials, { totals: { publish: 100, draft: 10, private: 5, pending: 3 } });

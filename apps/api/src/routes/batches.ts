@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createBatch, getBatch, listBatches, getBatchItems, pauseBatch, resumeBatch, cancelBatch, retryFailedBatch } from "../queue/batches";
-import { getAllQueues, getQueue } from "../queue/queues";
+import { getAllQueues } from "../queue/queues";
 import { readHeartbeats } from "../queue/limiter";
 import { getRedis } from "../queue/redis";
 

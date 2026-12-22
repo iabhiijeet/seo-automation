@@ -7,7 +7,6 @@ import { usePathname } from "next/navigation";
 import { api } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { CardFooter } from "@/components/ui/card";
@@ -36,7 +35,7 @@ interface PendingContent {
 }
 
 export default function ReviewPage() {
-  const pathname = usePathname();
+  const _pathname = usePathname();
   const queryClient = useQueryClient();
   const siteId = selectedSiteId();
 
