@@ -29,7 +29,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #21 | Review screen | DONE | [21-review-screen.md](prompts/21-review-screen.md) |
 | #22 | Publishing and failed pages | DONE | [22-publishing-failed-pages.md](prompts/22-publishing-failed-pages.md) |
 | #23 | Queue and bulk | DONE | [23-queue-and-bulk.md](prompts/23-queue-and-bulk.md) |
-| #24 | Bulk UI and settings | TODO | — |
+| #24 | Bulk UI and settings | DONE | [24-bulk-ui-and-settings.md](prompts/24-bulk-ui-and-settings.md) |
 | #25 | Hardening | TODO | — |
 | #26 | Hardening | TODO | — |
 | #27 | Hardening | TODO | — |

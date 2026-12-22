@@ -495,7 +495,7 @@ Create a batch and enqueue its jobs. `step` is one of `FETCH`, `GENERATE`, `PUBL
 
 ### GET /api/batches
 
-List batches for the workspace. Query: `siteId`, `status`, `limit`, `cursor`. Returns `{ items, nextCursor }`.
+List batches for the workspace. Query: `siteId`, `status`, `step` (`FETCH|GENERATE|PUBLISH`), `limit`, `cursor`. Returns `{ items, nextCursor }`.
 
 ### GET /api/batches/:id
 

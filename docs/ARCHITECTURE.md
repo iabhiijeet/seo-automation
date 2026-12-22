@@ -7,7 +7,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 ## Layout
 
 - `apps/api` — Node, Express, Prisma, PostgreSQL. Holds all business logic, connectors, AI integration, publishing, verification. (BUILT — foundation)
-- `apps/web` — Next.js App Router UI only. Talks only to the Express API through a typed API client. (PLANNED)
+- `apps/web` — Next.js App Router UI only. Talks only to the Express API through a typed API client. (BUILT)
 - `packages/shared` — zod schemas, types shared between api and web. (PLANNED)
 - `apps/api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, `04-test-seo-write.ts`, and `05-test-alt-text.ts`. (BUILT)
 
@@ -46,6 +46,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/queue/worker.ts` — one BullMQ Worker per queue. Calls the existing services only (`fetchAndSnapshot`, `GenerationService.run`, `publishItem`); no duplicated business logic. Transient errors retry with jittered exponential backoff; validation/auth/permission/conflict errors are `UnrecoverableError` (no retry); `RateLimitError.retryAfterMs` moves the job to delayed. Circuit breaker stops batches; repeated 401/403/429 pauses the whole site. Stalled jobs are recovered by BullMQ. Graceful shutdown finishes current jobs, clears heartbeats and closes connections.
 - `src/worker.ts` — standalone entrypoint (`npm run start:worker`) separate from the HTTP server, with signal handlers and fail-fast env validation.
 - `src/routes/batches.ts`, `src/routes/settings.ts` — auth/workspace/zod/CSRF-compliant API for batches, queue status and settings.
+- `apps/web` batches/settings UI (Prompt #24) — `/batches` list+create (dryRun preview) + `/batches/:id` detail/controls, no-worker banner from `/api/queues/status`, `/items` and `/failed` bulk actions enqueue batches, `/settings` renders redacted settings and admin-only PATCH; UI is client-only and never shows secrets (only `hasLlmKey` boolean).
 - Safety: nothing enqueues a publish job except an explicit `POST /api/batches` with `step: PUBLISH`; publish batches only accept APPROVED items with the latest APPROVED content version; conflicts are SKIPPED with a diff reason and never forced; live publishing is refused unless `ALLOW_LIVE_PUBLISH=true` (test fake connector excepted). Bulk approval is not implemented.
 
 ## Testing (Prompt #13.5, #23)
@@ -55,7 +56,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
 - `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` per run — tests never touch development queue data.
-- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 24 test files, 297 passed, 2 skipped (299 total).
+- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 24 test files, 298 passed, 2 skipped (300 total).
 
 ## Components (planned)
 

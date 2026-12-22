@@ -2,7 +2,7 @@
 
 ## Current state
 
-All prompts **#0–#23 are DONE** on `master`. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs) plus the full UI (#18–#22) and the BullMQ queue/batch layer (#23) are implemented. Prompt **#24 (Bulk UI and settings)** is next.
+All prompts **#0–#24 are DONE** on `master`. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs) plus the full UI (#18–#22), the BullMQ queue/batch layer (#23), and the bulk/settings UI (#24) are implemented. Prompt **#25 (Hardening)** is next.
 
 ### Backend (apps/api)
 
@@ -30,10 +30,10 @@ All prompts **#0–#23 are DONE** on `master`. Backend foundation (crypto, auth,
 
 ### Frontend (apps/web) — UI only
 
-- `(protected)/layout.tsx` — sidebar (Dashboard/Sites/Items/Review/Publishing/Batches/Settings placeholder), header, site switcher (`ssa_site` cookie + `?siteId=`), SystemBanner from `/api/system/status`.
-- `dashboard`, `sites`, `items`, `review`, `review/[itemId]`, `publishing`, `failed`, `settings` (placeholder).
-- `src/lib/api.ts` — typed client (`credentials: include`, `X-Requested-With: ssa` on writes, `ApiError`, 401 → `/login`).
-- Pure logic in `src/lib/{sites-form,items-utils,sanitize}.ts`.
+- `(protected)/layout.tsx` — sidebar (Dashboard/Sites/Items/Review/Publishing/Batches/Failed/Settings), header, site switcher (`ssa_site` cookie + `?siteId=`), SystemBanner from `/api/system/status`.
+- `dashboard`, `sites`, `items` (batch-based bulk actions via `/api/batches`), `review`, `review/[itemId]`, `publishing`, `failed` (batch-based bulk retry), `batches` (list/create dry-run preview + detail/progress/ETA/results + pause/resume/cancel/retry-failed + no-worker banner), `settings` (redacted runtime values + admin-only PATCH guard form + live-publishing-off indicator).
+- `src/lib/api.ts` — typed client (`credentials: include`, `X-Requested-With: ssa` on writes, `ApiError`, 401 → `/login`) including batch/queue/settings/me methods.
+- Pure logic in `src/lib/{sites-form,items-utils,sanitize,batches-utils,settings-form}.ts`.
 
 ## Testing (deterministic)
 
@@ -42,20 +42,16 @@ All prompts **#0–#23 are DONE** on `master`. Backend foundation (crypto, auth,
 - Queue tests use **real Redis on logical DB 15** with a unique prefix (`ssa-test:<pid>:<ts>`) — never development queue data. FakeConnector + Mock provider only. No live site/LLM writes. `LIVE_WOO_TEST` / `LLM_LIVE_TEST` are not set.
 - `vitest` runs files serially (`fileParallelism: false`, single fork).
 - Run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test`
-- Latest full totals (3 consecutive identical runs): **API 297 passed | 2 skipped (299), 24 test files**; **web 52 passed (52), 8 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
+- Latest full totals (3 consecutive identical runs): **API 298 passed | 2 skipped (300), 24 test files**; **web 63 passed (63), 11 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
 - Checks: `cd apps/api && npm run typecheck` and `npm run build` pass; `npm run lint` exits 0 (the script appends `|| true`; ESLint 10 has no flat config yet); `cd apps/web && npm run typecheck && npm run build` pass.
 
 ## Last completed prompt
 
-Prompt #23: BullMQ queues and batches. Separate worker with per-site Redis limiters, idempotent jobs, guarded batch operations, batch/queue/settings API, Redis login limiter, and 52 new tests. No dev server or worker left running.
+Prompt #24: Bulk UI and settings. Batches UI (list/create dry-run preview/detail/controls/no-worker banner), batch-based bulk flows on Items/Failed, and a real Settings page (redacted values, `hasLlmKey` boolean only, admin-only PATCH, live-publishing-off indicator). No dev server or worker left running.
 
-## Next prompt: #24 — Bulk UI and settings
+## Next prompt: #25 — Hardening
 
-Implement the UI for the #23 backend:
-- **Batches page** (new protected route, add to NAV): list batches (status/step/site filters, pagination), create batch form (step, itemIds or filter, maxItems, costCap, dryRun preview showing eligible/skipped/cost estimate), detail with progress/rate/ETA, per-item result table with status filter, pause/resume/cancel/retry-failed, and a no-worker banner from `GET /api/queues/status`.
-- **Replace the 25-cap sequential bulk actions** on `/items` and `/failed` with batch-based flows (POST `/api/batches` + link to batch detail). Keep/share `src/lib/items-utils.ts` helpers where useful.
-- **Settings page** (replace placeholder): render `/api/settings` values, admin-only PATCH form with client validation, show safe defaults and "live publishing off" indicator, never render secret values (only `hasLlmKey` boolean).
-- Add typed client methods in `src/lib/api.ts`, pure logic in `src/lib/*.ts`, UI-only components; no business logic in `apps/web`. Add web tests, run full api+web suites 3x green, update docs, commit `Prompt #24: Bulk UI and settings`.
+Start the hardening batch. Scope only the prompt you are given (do not build ahead): expected areas are robustness/observability/safety hardening across API, worker, and UI (errors, retries/limits edge cases, logging/redaction, rate-limit/CSRF/auth guard consistency, and UX failure states) without changing product behaviour or safety rules. Keep using FakeConnector/Mock provider only; no live site/LLM writes.
 
 ## Safety rules (standing)
 
@@ -90,7 +86,7 @@ GENERIC sites have no API: reads come from imported items; writes go to a config
 
 ## Open problems
 
-- #24–#31 are TODO (#24 Bulk UI and settings, #25–#28 Hardening, #29–#31 More platforms).
+- #25–#31 are TODO (#25–#28 Hardening, #29–#31 More platforms).
 - Prompt #6 alt-text write side effect (description auto-updated) is handled by preserving the original description; public alt was not visible due to LiteSpeed caching.
 - WooCommerce bulk update limits for ~13,599 products still need a careful live plan.
 - Shopify auth flow untested; target-site CORS behavior unknown (server-to-server assumed).
