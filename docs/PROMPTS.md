@@ -31,6 +31,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #23 | Queue and bulk | DONE | [23-queue-and-bulk.md](prompts/23-queue-and-bulk.md) |
 | #24 | Bulk UI and settings | DONE | [24-bulk-ui-and-settings.md](prompts/24-bulk-ui-and-settings.md) |
 | #24.5 | Housekeeping | DONE | [24.5-housekeeping.md](prompts/24.5-housekeeping.md) |
+| #24.6 | Live read-only check | DONE | [24.6-live-read-only-check.md](prompts/24.6-live-read-only-check.md) |
 | #25 | Hardening | TODO | — |
 | #26 | Hardening | TODO | — |
 | #27 | Hardening | TODO | — |

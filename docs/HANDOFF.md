@@ -2,7 +2,19 @@
 
 ## Current state
 
-Prompts **#0–#24.5 are DONE** on `master`. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs), the full UI (#18–#22), the BullMQ queue/batch layer (#23), bulk/settings UI (#24), and housekeeping (#24.5) are implemented. Prompt **#25 (Hardening)** is next.
+Prompts **#0–#24.5 are DONE** on `master`, followed by a **live read-only check (2026-12-22)** against the seeded fifozone.com site. Backend foundation (crypto, auth, connectors, sites, import/snapshots, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs), the full UI (#18–#22), the BullMQ queue/batch layer (#23), bulk/settings UI (#24), and housekeeping (#24.5) are implemented. Prompt **#25 (Hardening)** is next.
+
+### Live read-only check (2026-12-22)
+
+No site writes, no `ALLOW_LIVE_PUBLISH`, no live LLM. Commands run against site `cmxu86qrk0004yfe6i5rth1fm` (fifozone.com):
+
+- `db:seed` — dev DB was 4 migrations behind; after `prisma migrate deploy` (additive), seed succeeded: workspace/admin updated, WooCommerce site upserted.
+- `site:test <siteId> 186782` — `ok: true`; capabilities read/write/seo/imageAlt all true; product read with 10 images (~27 s total). One transient network error was retried successfully.
+- `site:counts <siteId>` — real counts: `publish: 13599`, `draft: 0`, `private: 0`, `pending: 0` (~20 s; one retry).
+- `import:csv <siteId> apps/api/scripts/out/test-items.csv` (2 new product IDs 59788, 59792 with header `id,title`) — run 1 imported 2; run 2 imported 0 and all real rows were duplicates. **Unexpected:** the CLI CSV parser (`parseCsvContent` in `scripts/import-csv.ts`) duplicates every line and puts the header duplicate in the data, so it reported 5 rows instead of 2 (one unresolved row `"id"`). Not fixed (read-only check).
+- `snapshot:fetch --site <siteId> --limit 3` (twice) — both runs: `0 items without snapshots`. The first 3 items by createdAt already had snapshots; 19 other items have none. DB check: 3 snapshots, 1 per item, 0 duplicates. Quirk: `--limit` is applied before the without-snapshot filter, so it cannot get past the first items.
+- Slowness: live WooCommerce GETs took ~1.2–15.5 s; first call in several scripts got a transient network error then succeeded on retry. No rate-limit (429) response seen.
+- Full verified facts are in `docs/FINDINGS.md`.
 
 ### Prompt #24.5 housekeeping results
 
@@ -41,9 +53,9 @@ Prompts **#0–#24.5 are DONE** on `master`. Backend foundation (crypto, auth, c
 - Latest totals (3 consecutive identical runs): **API 298 passed | 2 skipped (300), 24 test files**; **web 63 passed (63), 11 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
 - Checks: `cd apps/api && npm run typecheck && npm run lint`; `cd apps/web && npm run typecheck && npm run lint && npm run build`; `cd packages/shared && npm run lint`.
 
-## Last completed prompt
+## Last completed task
 
-Prompt #24.5: housekeeping (lint configs, untrack caches, repo state check, queue test guard, safety audit, 3x checks). No dev server or worker left running.
+Live read-only check (2026-12-22): reran `db:seed`, `site:test`, `site:counts`, `import:csv` (twice), `snapshot:fetch` (twice) against the live seeded site, read-only. Verified facts recorded in `docs/FINDINGS.md`. Found two issues for #25 hardening: `import-csv.ts` parser duplicates lines / treats header duplicate as a row, and `snapshot:fetch --limit` applies the limit before filtering items without snapshots. No server or worker left running; no code changed.
 
 ## Next prompt: #25 — Hardening
 
@@ -82,6 +94,8 @@ GENERIC sites have no API: reads come from imported items; writes go to a config
 
 ## Open problems
 
+- **`import-csv.ts` CSV parser bug** (found in live check, not fixed): `parseCsvContent` emits every line twice after a newline and includes a duplicate header row as data, inflating `Total rows` / `Duplicate` and adding an unresolved `"id"` row. Fix in a code prompt.
+- **`snapshot:fetch --limit` quirk**: limit selects the first N items by `createdAt` before dropping items that already have snapshots; when those have snapshots the command does nothing even if other items lack snapshots (19 of 22 currently do).
 - #25–#31 are TODO (#25–#28 Hardening, #29–#31 More platforms).
 - Prompt #6 alt-text write side effect (description auto-updated) is handled by preserving the original description; public alt was not visible due to LiteSpeed caching.
 - WooCommerce bulk update limits for ~13,599 products still need a careful live plan.
