@@ -6,7 +6,15 @@ import type {
   ItemRef,
   NormalizedItem,
 } from "@siteseo/shared";
-import type { Connector, ConnectorCredentials, ListItemsOptions, ResolveResult, SiteConfig } from "./types";
+import type {
+  CapabilityDetail,
+  CapabilityStatus,
+  Connector,
+  ConnectorCredentials,
+  ListItemsOptions,
+  ResolveResult,
+  SiteConfig,
+} from "./types";
 import {
   AuthError,
   ConnectorError,
@@ -117,6 +125,15 @@ export abstract class BaseConnector implements Connector {
 
   protected readonly config: SiteConfig;
   protected readonly credentials: ConnectorCredentials;
+  protected capabilityEvidence: Record<
+    keyof Capabilities,
+    { status: CapabilityStatus; detail: string }
+  > = {
+    read: { status: "unverified", detail: "Not verified by a live read." },
+    write: { status: "unverified", detail: "Not verified: no successful write has been observed." },
+    seo: { status: "unverified", detail: "Not verified: no SEO metadata read has been observed." },
+    imageAlt: { status: "unverified", detail: "Not verified: no WordPress application password check has succeeded." },
+  };
   private readonly fetchFn: typeof fetch;
   private readonly maxResponseSize: number;
   private readonly maxAttempts: number;
@@ -180,6 +197,14 @@ export abstract class BaseConnector implements Connector {
 
   async testConnection(): Promise<boolean> {
     return this.doTestConnection();
+  }
+
+  /** Evidence-based capability report (never claims "ok" without a live check). */
+  getCapabilityDetails(): CapabilityDetail[] {
+    return (["read", "write", "seo", "imageAlt"] as const).map((name) => ({
+      name,
+      ...this.capabilityEvidence[name],
+    }));
   }
 
   async listItems(

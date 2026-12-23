@@ -1,6 +1,7 @@
 import { createApp } from "./app";
 import { env } from "./config/env";
 import { logger } from "./logger";
+import { checkPendingMigrations, formatMigrationError } from "./services/migrations";
 
 let configuration: ReturnType<typeof env>;
 try {
@@ -12,6 +13,16 @@ try {
 
 const app = createApp();
 const port = configuration.PORT;
+
+// Check migrations at startup; /health also reports degraded when pending.
+void checkPendingMigrations().then((migrationCheck) => {
+  if (!migrationCheck.ok) {
+    logger.error(
+      { pending: migrationCheck.pending, error: migrationCheck.error ?? null },
+      formatMigrationError(migrationCheck)
+    );
+  }
+});
 
 const server = app.listen(port, () => {
   logger.info(

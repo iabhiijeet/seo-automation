@@ -191,8 +191,15 @@ export class WooCommerceConnector extends BaseConnector {
   }
 
   protected async doTestConnection(): Promise<boolean> {
-    // Never inherit a previous successful check.
+    // Never inherit a previous check's evidence. testConnection is read-only,
+    // so write MUST remain unverified until an actual write succeeds.
     this.capabilities.imageAlt = false;
+    this.capabilityEvidence = {
+      read: { status: "unverified", detail: "Not verified: WooCommerce products GET did not succeed." },
+      write: { status: "unverified", detail: "Not verified: testConnection performs read-only checks; write is verified on the first successful write." },
+      seo: { status: "skipped", detail: "No Rank Math SEO adapter configured for this site." },
+      imageAlt: { status: "skipped", detail: "WordPress application password is not configured." },
+    };
 
     try {
       const productsRes = await this.wcRequest("/wp-json/wc/v3/products?per_page=1");
@@ -204,30 +211,66 @@ export class WooCommerceConnector extends BaseConnector {
         return false;
       }
 
+      this.capabilities.read = true;
+      this.capabilityEvidence.read = {
+        status: "ok",
+        detail: "Verified: live GET /wp-json/wc/v3/products?per_page=1 succeeded.",
+      };
+      if (this.seoAdapter) {
+        this.capabilities.seo = true;
+        this.capabilityEvidence.seo = {
+          status: "ok",
+          detail: "Rank Math SEO adapter active (read from product meta).",
+        };
+      }
+
       if (this.hasWpCredentials()) {
-        this.capabilities.imageAlt = await this.checkWpMediaAccess(products);
+        const wpCheck = await this.checkWpMediaAccess(products);
+        this.capabilities.imageAlt = wpCheck.ok;
+        this.capabilityEvidence.imageAlt = wpCheck.ok
+          ? {
+              status: "ok",
+              detail: "Verified: live GET /wp-json/wp/v2/users/me with Application Password returned 200 and media is readable.",
+            }
+          : { status: "unverified", detail: wpCheck.reason };
       }
       return true;
     } catch (err) {
       this.capabilities.imageAlt = false;
+      this.capabilityEvidence.imageAlt = {
+        status: "failed",
+        detail: "Not verified: WooCommerce connection check failed.",
+      };
       if (err instanceof ConnectorError) return false;
       throw err;
     }
   }
 
   /**
-   * Read-only capability checks for image alt editing:
-   * 1. WordPress application password must authenticate via wp/v2/users/me.
+   * Read-only checks for image alt editing:
+   * 1. A live GET of /wp-json/wp/v2/users/me with the Application Password
+   *    must return HTTP 200.
    * 2. The media endpoint must be readable (main product image, or media list).
    *
-   * Passing GET checks does NOT verify write support; write paths for alt text
-   * rest on the live write evidence recorded in docs/FINDINGS.md (Prompt #6).
+   * Passing GET checks does NOT verify write support.
    */
-  private async checkWpMediaAccess(products: any[]): Promise<boolean> {
+  private async checkWpMediaAccess(
+    products: any[]
+  ): Promise<{ ok: boolean; reason: string }> {
+    let usersMe: Awaited<ReturnType<typeof this.wpRequest>>;
     try {
-      await this.wpRequest("/wp-json/wp/v2/users/me");
-    } catch {
-      return false;
+      usersMe = await this.wpRequest("/wp-json/wp/v2/users/me");
+    } catch (err) {
+      return {
+        ok: false,
+        reason: `Not verified: GET /wp-json/wp/v2/users/me with Application Password failed (${err instanceof Error ? err.message : String(err)}).`,
+      };
+    }
+    if (usersMe.status !== 200) {
+      return {
+        ok: false,
+        reason: `Not verified: GET /wp-json/wp/v2/users/me with Application Password returned ${usersMe.status}, expected 200.`,
+      };
     }
 
     try {
@@ -238,9 +281,12 @@ export class WooCommerceConnector extends BaseConnector {
       } else {
         await this.wpRequest("/wp-json/wp/v2/media?per_page=1");
       }
-      return true;
-    } catch {
-      return false;
+      return { ok: true, reason: "" };
+    } catch (err) {
+      return {
+        ok: false,
+        reason: `Not verified: WordPress media GET failed (${err instanceof Error ? err.message : String(err)}).`,
+      };
     }
   }
 
@@ -404,6 +450,12 @@ export class WooCommerceConnector extends BaseConnector {
       }
       await this.doUpdateImageAlt(mainImage, String(patch.imageAlt));
     }
+
+    this.capabilities.write = true;
+    this.capabilityEvidence.write = {
+      status: "ok",
+      detail: "Verified: a WooCommerce product write succeeded on this connection.",
+    };
   }
 
   protected doGetMainImage(item: NormalizedItem): ImageRef | null {
@@ -449,6 +501,12 @@ export class WooCommerceConnector extends BaseConnector {
       method: "POST",
       body,
     });
+
+    this.capabilities.imageAlt = true;
+    this.capabilityEvidence.imageAlt = {
+      status: "ok",
+      detail: "Verified: a WordPress media alt-text write succeeded on this connection.",
+    };
   }
 
   private toItemRef(product: any): ItemRef {

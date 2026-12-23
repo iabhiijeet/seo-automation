@@ -575,12 +575,24 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
   }
 
   let result: TestConnectionResult;
+  let capabilitiesDetail: Array<{ name: string; status: string; detail: string }>;
   try {
     const ok = await connector.testConnection();
+    capabilitiesDetail = connector.getCapabilityDetails
+      ? connector.getCapabilityDetails()
+      : (["read", "write", "seo", "imageAlt"] as const).map((name) => ({
+          name,
+          status: connector.capabilities[name] ? "ok" : "unverified",
+          detail: connector.capabilities[name]
+            ? "Supported and verified."
+            : `Capability "${name}" not verified.`,
+        }));
+    const capsFromDetail: Record<string, boolean> = {};
+    for (const d of capabilitiesDetail) capsFromDetail[d.name] = d.status === "ok";
     result = {
       ok,
       status: ok ? "ACTIVE" : "ERROR",
-      capabilities: connector.capabilities,
+      capabilities: capsFromDetail as TestConnectionResult["capabilities"],
       writableFields: connector.writableFields,
     };
   } catch (_err) {
@@ -589,19 +601,16 @@ export async function testSiteConnectionHandler(req: Request, res: Response) {
       status: "ERROR",
       error: "Connection test failed",
     };
+    capabilitiesDetail = (["read", "write", "seo", "imageAlt"] as const).map((name) => ({
+      name,
+      status: "failed",
+      detail: "Connection test failed",
+    }));
   }
 
   await prisma.site.update({
     where: { id },
     data: { status: result.status },
-  });
-
-  const caps = (result.capabilities ?? { read: false, write: false, seo: false, imageAlt: false }) as Record<string, boolean>;
-  const capabilitiesDetail = (["read", "write", "seo", "imageAlt"] as const).map((name) => {
-    if (caps[name] === true) return { name, status: "ok", detail: "Supported and verified." };
-    if (result.error) return { name, status: "failed", detail: result.error };
-    if (name === "imageAlt") return { name, status: "skipped", detail: "Image alt write is not available on this connector/site." };
-    return { name, status: "unverified", detail: `Capability "${name}" not reported by the connector.` };
   });
 
   await writeAuditLog(

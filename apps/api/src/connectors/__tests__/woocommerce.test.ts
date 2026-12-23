@@ -406,10 +406,15 @@ describe("WooCommerceConnector", () => {
     expect(ok).toBe(true);
     expect(connector.capabilities).toMatchObject({
       read: true,
-      write: true,
+      write: true, // declared static capability; NOT claimed as verified by testConnection
       seo: true,
       imageAlt: true,
     });
+    const details = Object.fromEntries(connector.getCapabilityDetails().map((d) => [d.name, d]));
+    expect(details.read.status).toBe("ok");
+    expect(details.write.status).toBe("unverified");
+    expect(details.seo.status).toBe("ok");
+    expect(details.imageAlt.status).toBe("ok");
     expect(connector.writableFields).toContain("imageAlt");
     expect(server.requests.every((r) => r.method === "GET")).toBe(true);
     expect(server.requests.map((r) => r.url)).toEqual([
@@ -420,6 +425,56 @@ describe("WooCommerceConnector", () => {
     expect(server.requests[1].headers.authorization).toBe(
       basicHeader("wp_admin", "wp app password value")
     );
+  });
+
+  it("testConnection leaves write unverified until a product write actually succeeds", async () => {
+    server.get(WC_BASE, () => ({
+      status: 200,
+      headers: {},
+      body: JSON.stringify([wcProduct()]),
+    }));
+    server.put("/wp-json/wc/v3/products/123", () => ({
+      status: 200,
+      headers: {},
+      body: JSON.stringify(wcProduct()),
+    }));
+
+    expect(await connector.testConnection()).toBe(true);
+    let details = Object.fromEntries(connector.getCapabilityDetails().map((d) => [d.name, d]));
+    expect(details.write.status).toBe("unverified");
+    expect(details.write.detail).toContain("read-only");
+
+    await connector.updateItem("123", { descriptionHtml: "<p>updated</p>" });
+    details = Object.fromEntries(connector.getCapabilityDetails().map((d) => [d.name, d]));
+    expect(details.write.status).toBe("ok");
+  });
+
+  it("testConnection reports imageAlt false when WP users/me does not return 200, even if media GET works", async () => {
+    server.get(WC_BASE, () => ({
+      status: 200,
+      headers: {},
+      body: JSON.stringify([wcProduct()]),
+    }));
+    server.get("/wp-json/wp/v2/users/me", () => ({
+      status: 204,
+      headers: {},
+      body: "",
+    }));
+    server.get("/wp-json/wp/v2/media/555", () => ({
+      status: 200,
+      headers: {},
+      body: JSON.stringify({ id: 555 }),
+    }));
+
+    expect(await connector.testConnection()).toBe(true);
+    expect(connector.capabilities.imageAlt).toBe(false);
+    const details = Object.fromEntries(connector.getCapabilityDetails().map((d) => [d.name, d]));
+    expect(details.imageAlt.status).toBe("unverified");
+    expect(details.imageAlt.detail).toContain("returned 204");
+    expect(server.requests.map((r) => r.url)).toEqual([
+      `${WC_BASE}?per_page=1`,
+      "/wp-json/wp/v2/users/me",
+    ]);
   });
 
   it("testConnection reports imageAlt false when WP users/me fails, even if products GET works", async () => {

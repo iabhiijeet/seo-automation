@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { GenerationService } from "../src/ai/service";
+import { selectItemsNeedingGeneration } from "../src/services/itemSelection";
 
 const prisma = new PrismaClient();
 
@@ -43,10 +44,12 @@ async function main() {
     process.exit(1);
   }
 
+  // EXISTS (original snapshot) and NOT EXISTS (generated content) before LIMIT,
+  // so --limit applies only to items actually needing generation.
+  const itemIds = await selectItemsNeedingGeneration(siteId, { status, limit });
   const items = await prisma.item.findMany({
-    where: { siteId, contentType: "product", ...(status ? { status } : {}) },
+    where: { id: { in: itemIds } },
     orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
-    take: limit,
   });
 
   console.log(`AI batch for site "${site.name}" (${site.baseUrl}): ${items.length} product(s)`);

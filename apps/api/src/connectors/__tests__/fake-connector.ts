@@ -48,6 +48,12 @@ export class FakeConnector extends BaseConnector {
     options: FakeConnectorOptions = {}
   ) {
     super(config, credentials, { dryRun: options.dryRun });
+    this.capabilityEvidence = {
+      read: { status: "ok", detail: "Fake connector read check succeeded." },
+      write: { status: "unverified", detail: "Not verified: testConnection performs read-only checks; write is verified on the first successful write." },
+      seo: { status: "ok", detail: "Fake connector SEO adapter active." },
+      imageAlt: { status: "unverified", detail: "Not verified: no live WordPress users/me 200 check during this connection test (fake)." },
+    };
     this.items = options.items ?? new Map();
     this.itemStatus = options.itemStatus;
     this.ambiguousExternalId = options.ambiguousExternalId;
@@ -158,6 +164,10 @@ export class FakeConnector extends BaseConnector {
       }
       this.items.set(externalId, item);
     }
+    this.capabilityEvidence.write = {
+      status: "ok",
+      detail: "Verified: a fake product write succeeded on this connection.",
+    };
   }
 
   protected doGetMainImage(item: NormalizedItem): ImageRef | null {
@@ -171,6 +181,10 @@ export class FakeConnector extends BaseConnector {
       throw new Error("Alt update failed");
     }
     this.updateImageAltCalls.push({ imageRef, alt });
+    this.capabilityEvidence.imageAlt = {
+      status: "ok",
+      detail: "Verified: a fake image alt-text write succeeded on this connection.",
+    };
   }
 
   testAssertWritable(patch: ItemPatch): void {

@@ -85,42 +85,4 @@ export function buildLinkTargets(
   return { links: capped, dropped, droppedReasons: reasons };
 }
 
-export const CSV_IDENTIFIER_HEADERS = new Set([
-  "url", "slug", "id", "product_id", "product_url", "permalink",
-]);
-
-export function detectIdentifierColumn(headers: string[]): number | null {
-  const normalized = headers.map((h) => h.trim().toLowerCase());
-  for (let i = 0; i < normalized.length; i++) {
-    if (CSV_IDENTIFIER_HEADERS.has(normalized[i])) return i;
-  }
-  return null;
-}
-
-export function looksLikeHeader(firstLine: string[]): boolean {
-  if (firstLine.length === 0) return true;
-  const joined = firstLine.join(" ").toLowerCase();
-  const identifierWords = ["url", "slug", "id", "product", "permalink"];
-  return identifierWords.some((w) => joined.includes(w));
-}
-
-export function parseColArg(arg: string, headers: string[] | null): number | null {
-  if (/^\d+$/.test(arg)) return Number(arg) - 1; // 1-based index
-  if (headers) {
-    const normalized = headers.map((h) => h.trim().toLowerCase());
-    const idx = normalized.findIndex((h) => h === arg.toLowerCase());
-    if (idx !== -1) return idx;
-  }
-  return null;
-}
-
-export function colToIndex(col: string): number | null {
-  let n = 0;
-  for (const ch of col.toUpperCase()) {
-    if (ch < "A" || ch > "Z") return null;
-    n = n * 26 + (ch.charCodeAt(0) - 64);
-  }
-  return n - 1;
-}
-
 export { MAX_LINKS_PER_ITEM };

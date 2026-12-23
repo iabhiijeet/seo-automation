@@ -8,7 +8,7 @@ The Express API runs on `PORT` (default 4000). CORS is disabled by default; the 
 
 ### GET /health
 
-Returns service status, uptime, and database connectivity.
+Returns service status, uptime, database connectivity, and pending Prisma migration state. The API and worker also check pending migrations at startup and log a clear error naming `npx prisma migrate deploy` when any are pending.
 
 **Response (200):**
 ```json
@@ -20,6 +20,10 @@ Returns service status, uptime, and database connectivity.
     "database": {
       "status": "connected",
       "latencyMs": 5
+    },
+    "migrations": {
+      "status": "ok",
+      "pending": []
     }
   }
 }
@@ -33,12 +37,19 @@ Returns service status, uptime, and database connectivity.
   "timestamp": "2026-12-18T22:00:00.000Z",
   "checks": {
     "database": {
-      "status": "error",
-      "latencyMs": null
+      "status": "connected",
+      "latencyMs": 5
+    },
+    "migrations": {
+      "status": "pending",
+      "pending": ["20261223120000_example"],
+      "error": "DATABASE MIGRATION CHECK FAILED: ..."
     }
   }
 }
 ```
+
+`status` is `"ok"` only when the database is connected **and** no migrations are pending; otherwise it is `"degraded"` with HTTP 503.
 
 **Database check**: Executes `SELECT 1` against the configured `DATABASE_URL`. Reports `connected` on success, `error` on failure.
 
@@ -258,20 +269,43 @@ Delete a site. Refused (409) if the site has items — pause via status instead.
 
 Test the connection to a site by building its connector and calling `testConnection()`. Updates Site.status (ACTIVE when read works, ERROR when auth fails). Rate limited: 6 attempts per minute per site.
 
-**Response (200):**
+`capabilities` and `capabilitiesDetail` are evidence-based: `write` is reported `false` / `unverified` until a write has actually succeeded on this connection (`testConnection` performs read-only checks), and `imageAlt` is reported `ok` only if a live `GET /wp-json/wp/v2/users/me` with the Application Password returned 200 during this check (plus a readable media endpoint). Statuses are `ok`, `unverified`, `failed`, or `skipped` with a human-readable `detail`.
+
+**Response (200) — example WOOCOMMERCE read-only check:**
 ```json
 {
   "siteId": "cmx...",
   "platform": "WOOCOMMERCE",
-  "baseUrl": "https://example.com",
   "status": "ACTIVE",
   "ok": true,
   "capabilities": {
     "read": true,
-    "write": true,
+    "write": false,
     "seo": true,
     "imageAlt": true
   },
+  "capabilitiesDetail": [
+    {
+      "name": "read",
+      "status": "ok",
+      "detail": "Verified: live GET /wp-json/wc/v3/products?per_page=1 succeeded."
+    },
+    {
+      "name": "write",
+      "status": "unverified",
+      "detail": "Not verified: testConnection performs read-only checks; write is verified on the first successful write."
+    },
+    {
+      "name": "seo",
+      "status": "ok",
+      "detail": "Rank Math SEO adapter active (read from product meta)."
+    },
+    {
+      "name": "imageAlt",
+      "status": "ok",
+      "detail": "Verified: live GET /wp-json/wp/v2/users/me with Application Password returned 200 and media is readable."
+    }
+  ],
   "writableFields": [
     "descriptionHtml",
     "shortDescription",

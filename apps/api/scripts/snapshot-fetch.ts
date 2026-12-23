@@ -1,5 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import { fetchAndSnapshot as fetchAndSnapshotHelper } from "../src/services/snapshot";
+import {
+  countItemsWithoutOriginalSnapshot,
+  selectItemsWithoutOriginalSnapshot,
+} from "../src/services/itemSelection";
 
 const prisma = new PrismaClient();
 
@@ -42,18 +46,8 @@ async function main() {
   const { itemId, siteId, limit } = parseArgs(args);
 
   if (siteId) {
-    const candidates = await prisma.item.findMany({
-      where: { siteId },
-      select: { id: true },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      take: limit,
-    });
-
-    const itemsWithoutSnapshot: string[] = [];
-    for (const candidate of candidates) {
-      const existing = await prisma.snapshot.findFirst({ where: { itemId: candidate.id } });
-      if (!existing) itemsWithoutSnapshot.push(candidate.id);
-    }
+    // NOT EXISTS before ORDER BY / LIMIT so --limit applies only to items without an original snapshot.
+    const itemsWithoutSnapshot = await selectItemsWithoutOriginalSnapshot(siteId, limit);
 
     console.log(`Snapshot fetch for site ${siteId}: ${itemsWithoutSnapshot.length} items without snapshots`);
 
@@ -64,6 +58,13 @@ async function main() {
       } catch (err) {
         console.log(`  ${id}: FAILED - ${err instanceof Error ? err.message : String(err)}`);
       }
+    }
+
+    const stillRemaining = await countItemsWithoutOriginalSnapshot(siteId);
+    if (stillRemaining === 0) {
+      console.log("Nothing else remains: all items have an original snapshot.");
+    } else {
+      console.log(`${stillRemaining} item(s) without snapshots remain.`);
     }
   } else if (itemId) {
     try {

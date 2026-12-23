@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import { prisma } from "../lib/db";
+import { checkPendingMigrations, formatMigrationError } from "../services/migrations";
 
 export async function healthHandler(_req: Request, res: Response) {
   const uptime = process.uptime();
@@ -15,8 +16,11 @@ export async function healthHandler(_req: Request, res: Response) {
     dbStatus = "error";
   }
 
+  const migrations = await checkPendingMigrations();
+  const healthy = dbStatus === "connected" && migrations.ok;
+
   const response = {
-    status: dbStatus === "connected" ? "ok" : "degraded",
+    status: healthy ? "ok" : "degraded",
     uptime,
     timestamp: new Date().toISOString(),
     checks: {
@@ -24,9 +28,16 @@ export async function healthHandler(_req: Request, res: Response) {
         status: dbStatus,
         latencyMs: dbLatencyMs,
       },
+      migrations: {
+        status: migrations.ok ? "ok" : "pending",
+        pending: migrations.pending,
+        ...(migrations.error ? { error: migrations.error } : {}),
+      },
     },
   };
 
-  const statusCode = dbStatus === "connected" ? 200 : 503;
-  return res.status(statusCode).json(response);
+  if (!migrations.ok) {
+    console.error(`[/health] ${formatMigrationError(migrations)}`);
+  }
+  return res.status(healthy ? 200 : 503).json(response);
 }

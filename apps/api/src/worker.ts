@@ -4,6 +4,7 @@ import { startWorkers } from "./queue/worker";
 import { closeQueues } from "./queue/queues";
 import { closeRedis } from "./queue/redis";
 import { prisma } from "./lib/db";
+import { checkPendingMigrations, formatMigrationError } from "./services/migrations";
 
 async function main() {
   // Validate env (fail-fast) but allow missing REDIS_URL to be reported clearly.
@@ -11,6 +12,14 @@ async function main() {
   if (!process.env.REDIS_URL) {
     logger.fatal("REDIS_URL is required to start the worker");
     process.exit(1);
+  }
+
+  const migrationCheck = await checkPendingMigrations();
+  if (!migrationCheck.ok) {
+    logger.error(
+      { pending: migrationCheck.pending, error: migrationCheck.error ?? null },
+      formatMigrationError(migrationCheck)
+    );
   }
 
   const { stop, workerId } = startWorkers();

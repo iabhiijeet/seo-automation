@@ -14,97 +14,7 @@ const upload = multer({
   limits: { fileSize: 2 * 1024 * 1024 },
 });
 
-const CSV_IDENTIFIER_HEADERS = new Set([
-  "url", "slug", "id", "product_id", "product_url", "permalink",
-]);
-
-export function parseCsvContent(content: string): string[][] {
-  const lines: string[][] = [];
-  let i = 0;
-  const len = content.length;
-
-  while (i < len) {
-    const fields: string[] = [];
-    let field = "";
-    let inQuotes = false;
-    let broke = false;
-
-    while (i < len) {
-      const ch = content[i];
-
-      if (inQuotes) {
-        if (ch === '"') {
-          if (i + 1 < len && content[i + 1] === '"') {
-            field += '"';
-            i += 2;
-          } else {
-            inQuotes = false;
-            i++;
-          }
-        } else {
-          field += ch;
-          i++;
-        }
-      } else {
-        if (ch === '"') {
-          inQuotes = true;
-          i++;
-        } else if (ch === ",") {
-          fields.push(field);
-          field = "";
-          i++;
-        } else if (ch === "\r") {
-          i++;
-          if (i < len && content[i] === "\n") i++;
-          fields.push(field);
-          lines.push(fields);
-          field = "";
-          broke = true;
-          break;
-        } else if (ch === "\n") {
-          fields.push(field);
-          lines.push(fields);
-          field = "";
-          broke = true;
-          i++;
-          break;
-        } else {
-          field += ch;
-          i++;
-        }
-      }
-    }
-
-    if (!broke && (field !== "" || fields.length > 0)) {
-      fields.push(field);
-      lines.push(fields);
-    }
-
-    if (i >= len) break;
-  }
-
-  return lines;
-}
-
-export function stripBom(str: string): string {
-  if (str.charCodeAt(0) === 0xFEFF) return str.slice(1);
-  return str;
-}
-
-export function detectIdentifierColumn(headers: string[]): number | null {
-  const normalized = headers.map((h) => h.trim().toLowerCase());
-  for (let i = 0; i < normalized.length; i++) {
-    if (CSV_IDENTIFIER_HEADERS.has(normalized[i])) return i;
-  }
-  return null;
-}
-
-export function looksLikeHeader(firstLine: string[]): boolean {
-  if (firstLine.length === 0) return true;
-  const joined = firstLine.join(" ").toLowerCase();
-  const identifierWords = ["url", "slug", "id", "product", "permalink"];
-  return identifierWords.some((w) => joined.includes(w));
-}
+import { parseCsvAndPlan } from "../services/csv";
 
 async function buildConnectorForSite(siteId: string): Promise<{ site: any; connector: any; credentials: ConnectorCredentials }> {
   const site = await prisma.site.findUnique({
@@ -189,41 +99,26 @@ export async function importCsvHandler(req: any, res: any) {
       try { fs.unlinkSync(file.path); } catch {}
     }
 
-    content = stripBom(content);
-    const lines = parseCsvContent(content);
-    if (lines.length === 0) {
-      return res.json({ imported: 0, duplicate: 0, unresolved: 0, total: 0, truncated: false, unresolvedRows: [] });
-    }
-
-    let dataLines: string[][];
-    let identifierCol: number | null = null;
-
-    const headerCol: number | null = detectIdentifierColumn(lines[0]);
-    if (headerCol !== null) {
-      dataLines = lines.slice(1);
-      identifierCol = headerCol;
-    } else if (lines.length === 1 && lines[0].length === 1 && !looksLikeHeader(lines[0])) {
-      dataLines = lines;
-      identifierCol = 0;
-    } else if (lines[0].length === 1 && !looksLikeHeader(lines[0])) {
-      dataLines = lines;
-      identifierCol = 0;
-    } else {
+    const { plan, error: planError } = parseCsvAndPlan(content, {
+      header: false,
+      headerExplicit: false,
+      linksCols: [],
+    });
+    if (planError || !plan) {
       return res.status(400).json({
         error: "No identifiable column found. Use a header named url, slug, id, product_id, product_url, or permalink.",
       });
     }
 
-    if (dataLines.length > 500) {
+    if (plan.rows.length > 500) {
       return res.status(400).json({
-        error: `Too many rows: ${dataLines.length}. Maximum 500 data rows per request. Use the CLI for larger files.`,
+        error: `Too many rows: ${plan.rows.length}. Maximum 500 data rows per request. Use the CLI for larger files.`,
       });
     }
 
-    const rows = dataLines.map((fields, idx) => {
-      const val = fields[identifierCol!] ?? "";
-      return { value: val, row: idx + 2 };
-    }).filter((r) => r.value.trim().length > 0);
+    const rows = plan.rows
+      .map(({ fields, line }) => ({ value: fields[plan.identifierCol] ?? "", row: line }))
+      .filter((r) => r.value.trim().length > 0);
 
     let connector: any;
     try {

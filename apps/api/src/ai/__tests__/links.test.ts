@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseLinkCell, normalizeLinkUrl, buildLinkTargets, MAX_LINKS_PER_ITEM } from "../links";
-import { planCsvColumns } from "../../services/csvColumns";
+import { planCsvColumns } from "../../services/csv";
 
 const BASE = "https://shop.test";
 

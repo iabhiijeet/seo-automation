@@ -31,11 +31,21 @@ export type ResolveResult =
   | { kind: "notFound"; reason: string }
   | { kind: "ambiguous"; reason: string };
 
+export type CapabilityStatus = "ok" | "unverified" | "failed" | "skipped";
+
+export interface CapabilityDetail {
+  name: keyof Capabilities;
+  status: CapabilityStatus;
+  detail: string;
+}
+
 export interface Connector {
   readonly platform: string;
   readonly capabilities: Capabilities;
   readonly writableFields: readonly string[];
   readonly dryRun: boolean;
+  /** Honest, evidence-based report used by POST /api/sites/:id/test. */
+  getCapabilityDetails?(): CapabilityDetail[];
 
   testConnection(): Promise<boolean>;
   listItems(

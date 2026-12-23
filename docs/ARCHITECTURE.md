@@ -14,17 +14,16 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 ## Components (backend)
 
 - `src/app.ts` — Express app with helmet, CORS (disabled by default), pino-http logging, JSON body limit, request-id middleware, routes, 404 handler, error handler.
-- `src/server.ts` — Starts the Express server, loads config with fail-fast validation, handles uncaught exceptions/unhandled rejections.
+- `src/server.ts` — Starts the Express server, loads config with fail-fast validation, checks pending Prisma migrations at startup (clear error log), handles uncaught exceptions/unhandled rejections.
 - `src/config/env.ts` — Zod-based environment validation (NODE_ENV, PORT, DATABASE_URL, REDIS_URL, LOG_LEVEL, auth, crypto and LLM vars). `loadEnv(source?)` accepts an env source so validation tests do not mutate `process.env`.
 - `src/logger.ts` — Pino logger with redaction list for authorization headers, cookies, passwords, keys, secrets.
 - `src/middleware/requestId.ts` — Request ID middleware (x-request-id header).
 - `src/middleware/errorHandler.ts` — Centralized error handler + 404 handler.
-- `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
+- `src/routes/health.ts` — GET /health with status, uptime, database connectivity and pending-migration checks (503 degraded when either fails).
 - `src/lib/db.ts` — Prisma client singleton.
 - `src/lib/crypto.ts` — AES-256-GCM encryption/decryption with versioned payloads, keyId support for rotation. (BUILT — Prompt #8)
 - `src/lib/auth.ts` — bcrypt password hashing, JWT HS256 sign/verify. (BUILT — Prompt #8)
 - `src/middleware/auth.ts` — loadUser, requireAuth, requireRole, csrfProtection middleware. (BUILT — Prompt #8)
-- `src/routes/health.ts` — GET /health with status, uptime, database connectivity check.
 - `src/routes/auth.ts` — POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me, rate limiting, AuditLog writing. (BUILT — Prompt #8)
 - `src/routes/sites.ts` — POST/GET/GET/:id/PATCH/DELETE/:id/test routes (all behind requireAuth, workspace-scoped). (BUILT — Prompt #11)
 - `src/routes/import.ts` — GET/POST /api/items, GET/POST /api/items/:id, GET /api/items/:id/snapshot, POST /api/items/:id/fetch, POST /api/sites/:id/import/listing, GET /api/sites/:id/import/runs, GET /api/sites/:id/counts. (BUILT — Prompt #12)
@@ -33,7 +32,10 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/import.ts` — ImportService: upsertItemRef, importFromListing (cursor pagination, limit), importFromRows, countByStatus, scrubRaw, MAX_RAW_SIZE. (BUILT — Prompt #12)
 - `src/services/snapshot.ts` — SnapshotService: fetchAndSnapshot (original snapshot preservation, secret scrubbing, oversized raw truncation). (BUILT — Prompt #12)
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
-- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class, ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); `GENERIC` registered to `GenericConnector` (Prompt #17: HMAC webhook writes, CSV/JSON import, export, SSRF guard). WordPress/Shopify remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter, #17 Generic connector)
+- `src/services/csv.ts` — single shared `csv-parse/sync` CSV reader and row/column planner (BOM/CRLF/quoted multi-line cells, true file line numbers, header detection) used by `scripts/import-csv.ts`, `src/routes/import.ts`, `src/routes/generic.ts`, and `src/ai/links.ts`. (Prompt #24.6 fixes)
+- `src/services/itemSelection.ts` — SQL `NOT EXISTS`/`EXISTS` item selection before `ORDER BY`/`LIMIT` for `scripts/snapshot-fetch.ts` and `scripts/ai-batch.ts`. (Prompt #24.6 fixes)
+- `src/services/migrations.ts` — pending Prisma migration check (local `prisma/migrations` vs `_prisma_migrations`) used at API/worker startup and by `/health`. (Prompt #24.6 fixes)
+- `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class (evidence-based `getCapabilityDetails()`), ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); `GENERIC` registered to `GenericConnector` (Prompt #17: HMAC webhook writes, CSV/JSON import, export, SSRF guard). WordPress/Shopify remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter, #17 Generic connector)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
 - `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
@@ -44,7 +46,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/queue/limiter.ts` — Redis token bucket per site (`rateLimitPerMin`) and Redis concurrency slots per site (`concurrency`), so limits hold across worker restarts and processes; worker heartbeat keys with TTL.
 - `src/queue/batches.ts` — creates Batch/BatchItem records, resolves ids in chunks (never loads all into memory), enforces step eligibility and per-step caps, cost estimate/cap, pause/resume/cancel/retry-failed, progress/rate/ETA. All workspace scoped.
 - `src/queue/worker.ts` — one BullMQ Worker per queue. Calls the existing services only (`fetchAndSnapshot`, `GenerationService.run`, `publishItem`); no duplicated business logic. Transient errors retry with jittered exponential backoff; validation/auth/permission/conflict errors are `UnrecoverableError` (no retry); `RateLimitError.retryAfterMs` moves the job to delayed. Circuit breaker stops batches; repeated 401/403/429 pauses the whole site. Stalled jobs are recovered by BullMQ. Graceful shutdown finishes current jobs, clears heartbeats and closes connections.
-- `src/worker.ts` — standalone entrypoint (`npm run start:worker`) separate from the HTTP server, with signal handlers and fail-fast env validation.
+- `src/worker.ts` — standalone entrypoint (`npm run start:worker`) separate from the HTTP server, with signal handlers, fail-fast env validation, and startup pending-migration check.
 - `src/routes/batches.ts`, `src/routes/settings.ts` — auth/workspace/zod/CSRF-compliant API for batches, queue status and settings.
 - `apps/web` batches/settings UI (Prompt #24) — `/batches` list+create (dryRun preview) + `/batches/:id` detail/controls, no-worker banner from `/api/queues/status`, `/items` and `/failed` bulk actions enqueue batches, `/settings` renders redacted settings and admin-only PATCH; UI is client-only and never shows secrets (only `hasLlmKey` boolean).
 - Safety: nothing enqueues a publish job except an explicit `POST /api/batches` with `step: PUBLISH`; publish batches only accept APPROVED items with the latest APPROVED content version; conflicts are SKIPPED with a diff reason and never forced; live publishing is refused unless `ALLOW_LIVE_PUBLISH=true` (test fake connector excepted). Bulk approval is not implemented.

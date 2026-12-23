@@ -494,10 +494,17 @@ describe("Sites API", () => {
       expect(res.body.status).toBe("ACTIVE");
       expect(res.body.capabilities).toEqual({
         read: true,
-        write: true,
+        write: false,
         seo: true,
-        imageAlt: true,
+        imageAlt: false,
       });
+      const detailByName = Object.fromEntries(
+        res.body.capabilitiesDetail.map((d: any) => [d.name, d])
+      );
+      expect(detailByName.read.status).toBe("ok");
+      expect(detailByName.write.status).toBe("unverified");
+      expect(detailByName.seo.status).toBe("ok");
+      expect(detailByName.imageAlt.status).toBe("unverified");
       expect(res.body.writableFields).toContain("descriptionHtml");
       const bodyStr = JSON.stringify(res.body);
       expect(bodyStr).not.toContain("ck_test");
@@ -505,6 +512,37 @@ describe("Sites API", () => {
 
       const site = await prisma.site.findUnique({ where: { id: siteId } });
       expect(site!.status).toBe("ACTIVE");
+    });
+
+    it("reports capability detail with write unverified until a write succeeds", async () => {
+      const res = await request(app)
+        .post(`/api/sites/${siteId}/test`)
+        .set("Cookie", cookie)
+        .set("X-Requested-With", "ssa");
+
+      expect(res.status).toBe(200);
+      expect(res.body.capabilitiesDetail).toEqual([
+        {
+          name: "read",
+          status: "ok",
+          detail: "Fake connector read check succeeded.",
+        },
+        {
+          name: "write",
+          status: "unverified",
+          detail: expect.stringContaining("read-only"),
+        },
+        {
+          name: "seo",
+          status: "ok",
+          detail: "Fake connector SEO adapter active.",
+        },
+        {
+          name: "imageAlt",
+          status: "unverified",
+          detail: expect.stringContaining("users/me"),
+        },
+      ]);
     });
 
     it("rejects test for unregistered platform", async () => {

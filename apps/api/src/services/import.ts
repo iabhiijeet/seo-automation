@@ -11,15 +11,6 @@ const _MAX_CSV_FILE_SIZE = 2 * 1024 * 1024;
 const MAX_UNRESOLVED_DETAIL = 1000;
 const LISTING_PAGE_SIZE = 100;
 
-const _CSV_IDENTIFIER_HEADERS = new Set([
-  "url",
-  "slug",
-  "id",
-  "product_id",
-  "product_url",
-  "permalink",
-]);
-
 const SECRET_LIKE_KEYS = new Set([
   "key",
   "secret",

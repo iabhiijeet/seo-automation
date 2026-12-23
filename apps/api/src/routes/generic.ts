@@ -1,7 +1,6 @@
 import type { Response } from "express";
 import { prisma } from "../lib/db";
-import { planCsvColumns, type CsvColumnOptions } from "../services/csvColumns";
-import { parseCsvContent, stripBom } from "./import";
+import { parseCsv, planCsvRows, mapPlannedCsvRows, type CsvColumnOptions } from "../services/csv";
 import { ImportService } from "../services/import";
 import { GenericConnector } from "../connectors/generic";
 import { patchFromGeneratedContent } from "../services/publish";
@@ -183,9 +182,9 @@ async function runGenericImport(req: any, res: any) {
   let header: boolean | undefined;
 
   if (req.file) {
-    content = stripBom(req.file.buffer.toString("utf8"));
+    content = req.file.buffer.toString("utf8");
   } else if (req.body && typeof req.body.content === "string") {
-    content = stripBom(req.body.content);
+    content = req.body.content;
     urlCol = req.body.urlCol;
     linksCols = req.body.linksCols ?? [];
     header = req.body.header;
@@ -193,8 +192,8 @@ async function runGenericImport(req: any, res: any) {
     return res.status(400).json({ error: "Provide a CSV file (multipart 'file') or JSON {content,urlCol,linksCols,header}" });
   }
 
-  const lines = parseCsvContent(content);
-  if (lines.length === 0) return res.json({ imported: 0, duplicate: 0, unresolved: 0, total: 0, linksStored: 0, unresolvedRows: [] });
+  const allRows = parseCsv(content);
+  if (allRows.length === 0) return res.json({ imported: 0, duplicate: 0, unresolved: 0, total: 0, linksStored: 0, unresolvedRows: [] });
 
   const opts: CsvColumnOptions = {
     urlCol,
@@ -202,35 +201,22 @@ async function runGenericImport(req: any, res: any) {
     header: header ?? true,
     headerExplicit: header !== undefined,
   };
-  const { plan, error } = planCsvColumns(lines, opts);
+  const { plan, error } = planCsvRows(allRows, opts);
   if (!plan) return res.status(400).json({ error: error ?? "Could not plan columns" });
 
   // Build a connector whose item store mirrors the CSV so resolveItem works.
   const items = new Map<string, any>();
-  const mappedRows: Array<{ identifier: string; linksRaw?: string; extraColumns?: Record<string, string>; row?: number }> = [];
+  const mappedRows = mapPlannedCsvRows(plan, {
+    extraColumnPrefix: "column_",
+    allLinkRangeColumns: false,
+  });
 
-  for (let r = 0; r < plan.dataLines.length; r++) {
-    const line = plan.dataLines[r];
-    const identifier = (line[plan.identifierCol] ?? "").trim();
-    if (!identifier) continue;
-
-    const linkIndices = plan.linksCols.map((m) => m[1] ?? m[0]).filter((i) => i !== undefined && i !== -1) as number[];
-    const linksRaw = linkIndices.map((i) => line[i]).filter((v) => v && String(v).trim()).join("\n");
-
-    const extraColumns: Record<string, string> = {};
-    const used = new Set<number>([plan.identifierCol, ...linkIndices]);
-    line.forEach((val, idx) => {
-      if (used.has(idx)) return;
-      const key = plan.headers?.[idx] ?? `column_${idx + 1}`;
-      extraColumns[key] = val;
-    });
-
-    mappedRows.push({ identifier, linksRaw: linksRaw || undefined, extraColumns, row: r + 2 });
-
+  for (const mapped of mappedRows) {
+    const identifier = mapped.identifier;
     const urlPart = identifier.split("/").pop() ?? identifier;
     items.set(identifier, {
       externalId: identifier,
-      title: extraColumns.title ?? identifier,
+      title: mapped.extraColumns?.title ?? identifier,
       slug: urlPart,
       url: identifier,
       images: [],
