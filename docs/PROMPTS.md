@@ -33,6 +33,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #24.5 | Housekeeping | DONE | [24.5-housekeeping.md](prompts/24.5-housekeeping.md) |
 | #24.6 | Live read-only check | DONE | [24.6-live-read-only-check.md](prompts/24.6-live-read-only-check.md) |
 | #24.6 (fixes) | Fix CSV import and snapshot:fetch | DONE | [24.6-fix-csv-import-and-snapshot-fetch.md](prompts/24.6-fix-csv-import-and-snapshot-fetch.md) |
+| #24.7 | Read-only live check (TASK 0) | DONE | [24.7-read-only-live-check.md](prompts/24.7-read-only-live-check.md) |
 | #25 | Hardening | TODO | — |
 | #26 | Hardening | TODO | — |
 | #27 | Hardening | TODO | — |
