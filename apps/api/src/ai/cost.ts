@@ -33,6 +33,11 @@ export function getCostTier(provider: string, model: string): CostTier {
   return FALLBACK;
 }
 
+/** False when the price table has no entry for this provider/model. */
+export function hasPriceTier(provider: string, model: string): boolean {
+  return getCostTier(provider, model) !== FALLBACK;
+}
+
 /**
  * Estimate cost in USD for a generation.
  */

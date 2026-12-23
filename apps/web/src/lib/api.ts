@@ -170,6 +170,28 @@ export interface SystemStatus {
   hasLlmKey: boolean;
 }
 
+export interface Projection {
+  siteId: string;
+  status: "ok" | "insufficient_data" | "cost_unknown";
+  remainingItems: number;
+  samplesUsed: number;
+  samplesNeeded: number;
+  insufficientData: boolean;
+  isMock: boolean;
+  mockWarning: string | null;
+  message: string | null;
+  assumptions: Record<string, string | number>;
+  estimate: null | {
+    costUsd: { low: number; expected: number; high: number };
+    seconds: { low: number; expected: number; high: number };
+    effectiveRatePerSec: number;
+    perItem: {
+      costUsd: { p50: number; avg: number; p90: number };
+      seconds: { p50: number; avg: number; p90: number };
+    };
+  };
+}
+
 export interface GeneratedContent {
   id: string;
   itemId: string;

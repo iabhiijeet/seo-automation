@@ -4,6 +4,7 @@ import { enqueueJob, removeQueuedJob, type JobPayload } from "./queues";
 import { getSettings, maxItemsForStep } from "./settings";
 import { estimateCost } from "../ai/cost";
 import { livePublishAllowed } from "../services/publish";
+import { getProjection } from "../services/estimates";
 import { defaultRegistry } from "../connectors/registry";
 
 export type BatchCreateInput = {
@@ -192,14 +193,21 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
   }
 
   if (input.dryRun) {
+    // Surface the statistical projection (cost/time ranges + assumptions) in
+    // GENERATE dry runs; guards above are unchanged and still use the
+    // conservative per-item estimate.
+    const projection = step === "GENERATE" ? await getProjection(input.siteId) : null;
     return {
       dryRun: true,
       step,
       siteId: input.siteId,
       eligible: eligibility.eligibleIds.length,
       skipped: eligibility.skipped,
-      costEstimate: eligibility.costEstimate ?? null,
+      costEstimate: projection?.estimate
+        ? projection.estimate.costUsd.expected
+        : (eligibility.costEstimate ?? null),
       costUnknown: eligibility.costUnknown ?? false,
+      projection,
       maxItems,
     };
   }

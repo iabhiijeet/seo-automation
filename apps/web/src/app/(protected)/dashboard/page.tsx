@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { api, type Stats } from "@/lib/api";
+import { api, type Stats, type Projection } from "@/lib/api";
+import { projectionCardView } from "@/lib/projection-utils";
 import { Card } from "@/components/ui/card";
 import { CardHeader } from "@/components/ui/card";
 import { CardTitle } from "@/components/ui/card";
@@ -46,6 +47,12 @@ export default function DashboardPage() {
     queryFn: () => api.get<Stats>(`/api/stats?siteId=${encodeURIComponent(siteId)}`),
     enabled: !!siteId
   });
+  const { data: projection } = useQuery<Projection>({
+    queryKey: ["projection", siteId],
+    queryFn: () => api.get<Projection>(`/api/sites/${encodeURIComponent(siteId)}/projection`),
+    enabled: !!siteId,
+    retry: false
+  });
 
   if (isLoading) return <div className="text-muted-foreground">Loading dashboard…</div>;
   if (error) return <div className="text-destructive">Failed to load dashboard stats. Please try again.</div>;
@@ -54,6 +61,7 @@ export default function DashboardPage() {
   const counts = stats.counts;
   const total = stats.totals.items;
   const percent = stats.progress.percent;
+  const projectionView = projectionCardView(projection);
 
   return (
     <div className="space-y-6">
@@ -104,6 +112,34 @@ export default function DashboardPage() {
             View all items
           </Link>
         </CardFooter>
+      </Card>
+
+      <Card data-testid="projection-card">
+        <CardHeader>
+          <CardTitle>{projectionView.heading}</CardTitle>
+          <CardDescription>
+            Estimated generation cost and time for remaining PENDING items, based on the site&apos;s
+            concurrency and rate limit.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <div>Remaining items: <strong>{projectionView.remainingItems}</strong></div>
+          <div>Estimated cost range: <strong>{projectionView.costRange ?? "—"}</strong></div>
+          <div>Estimated time: <strong>{projectionView.timeEstimate ?? "—"}</strong></div>
+          <div className="text-muted-foreground">Samples used: {projectionView.samplesUsed}</div>
+          {projectionView.warning && (
+            <div data-testid="projection-warning" className="text-destructive font-medium">
+              {projectionView.warning}
+            </div>
+          )}
+          {projection?.estimate && (
+            <div className="text-muted-foreground text-xs">
+              Assumptions: concurrency {projection.assumptions.concurrency}, rate limit{" "}
+              {projection.assumptions.rateLimitPerMin}/min, p50–p90 range;{" "}
+              {projection.assumptions.priceTable}
+            </div>
+          )}
+        </CardContent>
       </Card>
 
       <Card>
