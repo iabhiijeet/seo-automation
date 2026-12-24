@@ -599,7 +599,7 @@ Updates guard settings: `fetchMaxItemsPerBatch`, `generateMaxItemsPerBatch`, `pu
 - Runtime route enumeration in `apps/api/src/__tests__/security.test.ts` verifies that every Express route except `GET /health` and `POST /api/auth/login` returns **401** without a session, every state-changing `/api` route rejects a missing `X-Requested-With` header with **403**, admin-only routes (e.g. `PATCH /api/settings`) reject non-admins with **403**, and every parameterized id route returns **404** for cross-workspace ids.
 - `/api/content/pending` is registered before `/api/content/:id` so the literal path is never shadowed.
 - `publishItem` and `rollbackItem` check item workspace membership before constructing a connector, so cross-workspace requests always return **404** without touching a connector.
-- Operational scripts (not HTTP routes): `npm run test:load` (heavy queue load test), `npm run secret:scan`, `npm run backup:db`, `npm run restore:db`. See `docs/SAFETY_AUDIT.md` and `docs/RUNBOOK.md` (Prompt #27) for details.
+- Operational scripts (not HTTP routes): `npm run test:load` (heavy queue load test), `npm run secret:scan`, `npm run backup:db`, `npm run restore:db`, `npm run rotate:master-key -- --dry-run` / `npm run rotate:master-key` (`MASTER_KEY` + `NEW_MASTER_KEY` env only, never printed). Master key rotation is a CLI operation because it must re-encrypt DB rows with both keys; there is no HTTP endpoint for secrets. See `docs/SAFETY_AUDIT.md`, `docs/RUNBOOK.md` and `docs/MANUAL_LIVE_STEPS.md` (Prompt #27) for details.
 
 ## Status Codes
 

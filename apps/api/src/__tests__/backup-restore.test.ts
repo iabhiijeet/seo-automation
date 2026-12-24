@@ -81,9 +81,11 @@ describe("backup and restore scripts (Prompt #26)", () => {
     const dir = mkdtempSync(join(tmpdir(), "ssa-scan-test-"));
     try {
       const bad = join(dir, "bad.txt");
+      // Build canaries dynamically so the committed test source itself never
+      // contains a literal secret pattern that npm run secret:scan would flag.
       const canaryWooKey = "ck_" + "a".repeat(32);
-      const canaryPem = "-----BEGIN RSA PRIVATE KEY-----";
-      const canaryJwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJjYW5hcnkifQ.signature_payload_123456";
+      const canaryPem = ["-----BEGIN", "RSA PRIVATE KEY-----"].join(" ");
+      const canaryJwt = ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJjYW5hcnkifQ", "signature_payload_123456"].join(".");
       writeFileSync(bad, `key=${canaryWooKey}\n${canaryPem}\ntoken=${canaryJwt}\n`);
       const fail = spawnSync("node", [scanner, bad], { encoding: "utf8" });
       expect(fail.status).toBe(1);

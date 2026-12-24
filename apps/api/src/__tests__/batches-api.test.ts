@@ -37,6 +37,8 @@ describe("Batch & queue API", () => {
   let siteId: string;
   let itemId: string;
 
+  // Heavy I/O hook: bcrypt hash + login compare, dynamic module import and
+  // several sequential Prisma writes on the shared test DB.
   beforeEach(async () => {
     vi.resetModules();
     _resetEnvForTest();
@@ -61,7 +63,7 @@ describe("Batch & queue API", () => {
       data: { siteId, externalId: "api-1", contentType: "product", status: "PENDING" },
     });
     itemId = item.id;
-  });
+  }, 30_000);
 
   afterEach(() => {
     delete process.env.ALLOW_LIVE_PUBLISH;

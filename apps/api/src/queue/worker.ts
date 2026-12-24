@@ -16,6 +16,25 @@ import type { JobPayload } from "./queues";
 
 type WorkerHandles = { workers: Worker<JobPayload>[]; stop: () => Promise<void>; workerId: string };
 
+// Track active WorkerHandles globally so test teardown can stop any worker
+// (and its heartbeat timer) even if a test fails before calling stop().
+const globalForWorkers = globalThis as unknown as {
+  ssaWorkerHandles?: Set<WorkerHandles>;
+};
+
+function activeWorkers(): Set<WorkerHandles> {
+  if (!globalForWorkers.ssaWorkerHandles) globalForWorkers.ssaWorkerHandles = new Set();
+  return globalForWorkers.ssaWorkerHandles;
+}
+
+export async function stopAllWorkers(): Promise<void> {
+  const handles = activeWorkers();
+  for (const handle of Array.from(handles)) {
+    await handle.stop();
+    handles.delete(handle);
+  }
+}
+
 export interface WorkerServices {
   fetchAndSnapshot: typeof fetchAndSnapshot;
   createGenerationService: () => { run: (opts: any) => Promise<any> };
@@ -403,15 +422,21 @@ export function startWorkers(opts?: { concurrency?: number; workerId?: string })
   for (const name of QUEUE_NAMES) writeHeartbeat(redis, workerId, name).catch(() => {});
 
   let stopping = false;
-  const stop = async () => {
-    if (stopping) return;
-    stopping = true;
-    clearInterval(timer);
-    // close workers gracefully (finish current jobs)
-    await Promise.all(workers.map((w) => w.close()));
-    // Remove heartbeat keys so /api/queues/status immediately reports no worker.
-    await deleteHeartbeats(redis, workerId).catch(() => {});
+  const handles: WorkerHandles = {
+    workers,
+    workerId,
+    stop: async () => {
+      if (stopping) return;
+      stopping = true;
+      activeWorkers().delete(handles);
+      clearInterval(timer);
+      // close workers gracefully (finish current jobs)
+      await Promise.all(workers.map((w) => w.close()));
+      // Remove heartbeat keys so /api/queues/status immediately reports no worker.
+      await deleteHeartbeats(redis, workerId).catch(() => {});
+    },
   };
+  activeWorkers().add(handles);
 
-  return { workers, stop, workerId };
+  return handles;
 }

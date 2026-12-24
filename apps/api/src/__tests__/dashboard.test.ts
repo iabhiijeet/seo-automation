@@ -86,6 +86,8 @@ async function makeItemWithSnapshot(status: string, externalId = "p1") {
   return item;
 }
 
+// Heavy I/O hook: bcrypt hash + login compare, dynamic module imports and
+// multiple Prisma writes on the shared test DB.
 beforeEach(async () => {
   _resetEnvForTest();
   const { defaultRegistry } = await import("../connectors/registry.js");
@@ -96,7 +98,7 @@ beforeEach(async () => {
   })();
   cookie = await createUserAndLogin();
   siteId = await makeSite("GENERIC");
-});
+}, 30_000);
 
 afterEach(async () => {
   // central setupCleanup truncates all tables between tests

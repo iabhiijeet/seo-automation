@@ -1,6 +1,8 @@
-import { afterEach } from "vitest";
+import { afterAll, afterEach } from "vitest";
 import { prisma } from "../lib/db";
-import { getRedis, getQueuePrefix } from "../queue/redis";
+import { getRedis, getQueuePrefix, closeRedis } from "../queue/redis";
+import { closeQueues } from "../queue/queues";
+import { stopAllWorkers } from "../queue/worker";
 
 const TABLES = [
   "batch_items",
@@ -43,4 +45,15 @@ afterEach(async () => {
       // Redis cleanup failures must not mask test failures.
     }
   }
-});
+  // TRUNCATE CASCADE plus a full Redis SCAN can exceed Vitest's default 10s
+  // hook timeout on a busy CI host; give it headroom without weakening tests.
+}, 30_000);
+
+afterAll(async () => {
+  // Close every Redis/DB/BullMQ handle between test files so a 350s single-fork
+  // run cannot accumulate connections, heartbeat timers or worker processes.
+  await stopAllWorkers();
+  await closeQueues();
+  await closeRedis();
+  await prisma.$disconnect();
+}, 30_000);

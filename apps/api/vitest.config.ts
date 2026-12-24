@@ -29,7 +29,11 @@ export default defineConfig({
       DATABASE_URL: testDatabaseUrl,
       TEST_DATABASE_URL: testDatabaseUrl,
     },
+    // All DB/Redis-backed files are serialized on one shared *_test database
+    // and Redis logical DB 15; never run them in parallel.
     fileParallelism: false,
+    sequence: { concurrent: false },
+    maxWorkers: 1,
     pool: "forks",
     poolOptions: {
       forks: {

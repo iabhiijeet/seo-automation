@@ -3,7 +3,17 @@ import IORedis from "ioredis";
 export const QUEUE_NAMES = ["fetch", "generate", "publish"] as const;
 export type QueueName = (typeof QUEUE_NAMES)[number];
 
-let client: IORedis | null = null;
+// Cache the shared client on globalThis so vi.resetModules() in tests never
+// creates additional Redis connections (prevents handle/connection leaks).
+const globalForRedis = globalThis as unknown as { ssaRedisClient?: IORedis | null };
+
+function currentClient(): IORedis | null {
+  return globalForRedis.ssaRedisClient ?? null;
+}
+
+function setClient(value: IORedis | null): void {
+  globalForRedis.ssaRedisClient = value;
+}
 
 export function getRedisUrl(): string {
   const url = process.env.REDIS_URL;
@@ -17,9 +27,11 @@ export function getQueuePrefix(): string {
 }
 
 export function getRedis(): IORedis {
-  if (client) return client;
-  client = new IORedis(getRedisUrl(), { maxRetriesPerRequest: null, enableReadyCheck: true });
-  return client;
+  const existing = currentClient();
+  if (existing && existing.status !== "end") return existing;
+  const next = new IORedis(getRedisUrl(), { maxRetriesPerRequest: null, enableReadyCheck: true });
+  setClient(next);
+  return next;
 }
 
 export function newRedisConnection(): IORedis {
@@ -27,9 +39,9 @@ export function newRedisConnection(): IORedis {
 }
 
 export async function closeRedis(): Promise<void> {
-  if (client) {
-    const c = client;
-    client = null;
+  const c = currentClient();
+  if (c) {
+    setClient(null);
     try { await c.quit(); } catch { c.disconnect(); }
   }
 }

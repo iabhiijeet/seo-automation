@@ -2,11 +2,20 @@
 
 ## Current state
 
-Prompts **#0–#27 are DONE** on `master`: TASK 0 read-only live check (2026-12-23), #24.6 fixes, #25 cost/time estimates and projections, #26 hardening (E2E smoke, load test, security suite, backups, secret scan) and #27 operational docs + master key rotation. Backend foundation (crypto, auth, connectors, sites, import/snapshots, one shared CSV parser, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs, estimates/projections), the full UI (#18–#22 + #25 dashboard card), the BullMQ queue/batch layer (#23), bulk/settings UI (#24), housekeeping (#24.5), #24.6 fixes, #26 hardening and #27 operator docs/rotation are implemented. **Prompt #28 cannot be executed: its text in the queued batch is truncated mid-sentence**; stop before #28 and see `docs/BATCH_REPORT.md`.
+Prompts **#0–#27.5 are DONE** on `master`: TASK 0 read-only live check (2026-12-23), #24.6 fixes, #25 cost/time estimates and projections, #26 hardening (E2E smoke, load test, security suite, backups, secret scan), #27 operational docs + master key rotation and #27.5 test timeout flake fix. Backend foundation (crypto, auth, connectors, sites, import/snapshots, one shared CSV parser, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs, estimates/projections), the full UI (#18–#22 + #25 dashboard card), the BullMQ queue/batch layer (#23), bulk/settings UI (#24), housekeeping (#24.5), #24.6 fixes, #26 hardening and #27 operator docs/rotation are implemented. **Prompt #28 cannot be executed: its text in the queued batch is truncated mid-sentence**; stop before #28 and see `docs/BATCH_REPORT.md`.
 
 > **Database migrations:** after pulling or finishing prompts, run `npx prisma migrate deploy` (from `apps/api` or repo root) before starting the API, worker, or dev scripts. The API and worker now log a clear startup error when migrations are pending, and `GET /health` reports `503 degraded` with `checks.migrations.status: "pending"`.
 
 > **Operator docs:** `docs/RUNBOOK.md` (operations) and `docs/MANUAL_LIVE_STEPS.md` (ordered human-only live checklist), both linked from `CLAUDE.md` and this file.
+
+### Prompt #27.5 results (test timeout flake fix)
+
+- **Observed failures:** in the final #26/#27 full-suite run, run 1 had 3 timeouts — `batches-api.test.ts > beforeEach` (10s hook timeout), `dashboard.test.ts > beforeEach` (10s hook timeout), `estimates.test.ts > projection ranges test` (5s test timeout). In subsequent 5× verification, a deterministic integration bug surfaced: `backup-restore.test.ts > secret scanner` failed on all 5 runs because committing #26 made its PEM/JWT canary literals visible to `npm run secret:scan`.
+- **Root causes fixed:** module-level `IORedis` client (`src/queue/redis.ts`) and BullMQ `Queue` map (`src/queue/queues.ts`) were recreated on every `vi.resetModules()`, leaking Redis connections and queues across a 350s single-fork run; no `afterAll` closed handles. Both are now cached on `globalThis`; `src/queue/worker.ts` tracks active `WorkerHandles` globally with `stopAllWorkers()` (stops any worker + heartbeat timer even after a failed test); `src/test/setupCleanup.ts` closes workers, queues, Redis and Prisma in `afterAll`, and gives `TRUNCATE` + `SCAN` cleanup 30s; `vitest.config.ts` explicitly serializes DB/Redis-backed files (`fileParallelism: false`, `sequence.concurrent: false`, `maxWorkers: 1`, `singleFork: true`).
+- **Timeouts raised only where heavy I/O occurs, with comments:** `batches-api.test.ts` beforeEach 30s, `dashboard.test.ts` beforeEach 30s, `estimates.test.ts` projection test 20s, `setupCleanup.ts` cleanup hooks 30s. No test skipped, deleted or weakened; `npm run test:load` still excluded from `npm test`.
+- **Secret-scan canary fix:** PEM/JWT canaries in `backup-restore.test.ts` built dynamically (identical runtime values and assertions) so the committed source never trips `npm run secret:scan` (269 tracked files clean).
+- **Docs sync:** restored the #27 master-key-rotation decision/changelog/architecture/API notes that were dropped during the #26/#27 commit split; added DECISIONS rows 63–65.
+- **5 consecutive identical runs, zero timeouts:** API 353 passed | 2 skipped (355), 32 files; web 67 passed (67), 12 files. Separate `npm run test:load` green (130.3s, RSS 239 MB).
 
 ### Prompt #27 results (RUNBOOK, manual live steps, master key rotation)
 
@@ -71,12 +80,12 @@ Prompts **#0–#27 are DONE** on `master`: TASK 0 read-only live check (2026-12-
 - Default run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test`
 - Load test (separate, NOT in `npm test`): `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm run test:load`
 - Ops: `npm run secret:scan`, `npm run backup:db`, `npm run restore:db -- <file>` (root).
-- Latest totals (3 consecutive identical runs): **API 353 passed | 2 skipped (355), 32 test files**; **web 67 passed (67), 12 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
+- Latest totals (5 consecutive identical runs, zero timeouts): **API 353 passed | 2 skipped (355), 32 test files**; **web 67 passed (67), 12 test files**. The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
 - Checks: `cd apps/api && npm run typecheck && npm run lint`; `cd apps/web && npm run typecheck && npm run lint && npm run build`; `cd packages/shared && npm run lint`.
 
 ## Last completed task
 
-Prompt #27 — added `docs/RUNBOOK.md` and `docs/MANUAL_LIVE_STEPS.md` (linked from `CLAUDE.md` and this file), implemented `scripts/rotate-master-key.ts` + `apps/api/src/services/masterKeyRotation.ts` with `--dry-run`, atomic verified re-encryption and 4 tests. No secrets printed; no live site writes, no live flags, no real LLM calls.
+Prompt #27.5 — fixed the API full-suite timeout flake at its root cause (global Redis/Queue/Worker handle caching + `afterAll` cleanup, explicit serialization, targeted heavy-I/O timeouts) and the committed canary literals tripping `npm run secret:scan`; 5 consecutive identical full API+web runs with zero timeouts. No secrets printed; no live site writes, no live flags, no real LLM calls.
 
 ## Next prompt
 

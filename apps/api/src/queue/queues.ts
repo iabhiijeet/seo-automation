@@ -8,10 +8,20 @@ export type JobPayload = {
   step: QueueName;
 };
 
-const queues = new Map<QueueName, Queue<JobPayload>>();
+// Cache Queue instances on globalThis so vi.resetModules() in tests reuses the
+// same BullMQ queues instead of leaking Redis-backed clients across files.
+const globalForQueues = globalThis as unknown as {
+  ssaQueues?: Map<QueueName, Queue<JobPayload>>;
+};
+
+function queues(): Map<QueueName, Queue<JobPayload>> {
+  if (!globalForQueues.ssaQueues) globalForQueues.ssaQueues = new Map();
+  return globalForQueues.ssaQueues;
+}
 
 export function getQueue(name: QueueName): Queue<JobPayload> {
-  const existing = queues.get(name);
+  const map = queues();
+  const existing = map.get(name);
   if (existing) return existing;
   const q = new Queue<JobPayload>(name, {
     connection: getRedis(),
@@ -23,7 +33,7 @@ export function getQueue(name: QueueName): Queue<JobPayload> {
       removeOnFail: 2000,
     },
   });
-  queues.set(name, q);
+  map.set(name, q);
   return q;
 }
 
@@ -36,10 +46,11 @@ export function jobId(siteId: string, step: QueueName, itemId: string): string {
 }
 
 export async function closeQueues(): Promise<void> {
-  for (const q of queues.values()) {
+  const map = queues();
+  for (const q of map.values()) {
     try { await q.close(); } catch { /* ignore */ }
   }
-  queues.clear();
+  map.clear();
 }
 
 export async function enqueueJob(name: QueueName, payload: JobPayload, opts: JobsOptions = {}) {

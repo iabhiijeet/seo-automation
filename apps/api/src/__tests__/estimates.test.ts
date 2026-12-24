@@ -189,6 +189,8 @@ describe("GET /api/sites/:id/projection", () => {
     expect(res.body.message).toContain("1 more needed");
   });
 
+  // Heavy I/O test: creates a user (bcrypt), site, 11 items and 5 generated
+  // samples through sequential Prisma writes before querying the projection.
   it("returns low/expected/high cost and time ranges using concurrency and rate limit", async () => {
     process.env.LLM_PROVIDER = "openai";
     process.env.LLM_MODEL = "gpt-4o";
@@ -236,7 +238,7 @@ describe("GET /api/sites/:id/projection", () => {
     const limited = await request(app).get(`/api/sites/${site.id}/projection`).set("Cookie", cookie);
     expect(limited.body.estimate.seconds.low).toBe(60);
     expect(limited.body.assumptions.rateLimitPerMin).toBe(6);
-  });
+  }, 20_000);
 
   it("flags mock data as not real", async () => {
     process.env.LLM_PROVIDER = "mock";
