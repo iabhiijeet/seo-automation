@@ -1,0 +1,11 @@
+# Prompt #28: app-level .dockerignore (root .dockerignore also applies when context is repo root).
+.env
+.env.*
+node_modules
+.next
+scripts/out
+docs/
+out/
+coverage/
+*.tsbuildinfo
+*.log

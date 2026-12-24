@@ -1,0 +1,19 @@
+# Prompt #28: same-domain reverse proxy with automatic HTTPS via Caddy.
+# DOMAIN is supplied by the `caddy` service environment in docker-compose.prod.yml.
+# No domain, certificate or secret values are committed here.
+{$DOMAIN} {
+	encode zstd gzip
+
+	@matcher_api path /api /api/*
+	reverse_proxy @matcher_api api:4000 {
+		health_uri /health
+		health_interval 15s
+		health_timeout 3s
+	}
+
+	reverse_proxy web:3000 {
+		health_uri /login
+		health_interval 15s
+		health_timeout 5s
+	}
+}

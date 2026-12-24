@@ -1,0 +1,18 @@
+# Prompt #28: never send secrets, installed deps, caches or docs into build contexts.
+.git
+.gitignore
+.env
+.env.*
+**/.env
+**/.env.*
+node_modules
+**/node_modules
+.next
+**/.next
+scripts/out
+**/coverage
+backups/
+docs/
+**/*.tsbuildinfo
+*.log
+**/*.log

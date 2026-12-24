@@ -1,6 +1,6 @@
 # CLAUDE.md — SiteSEO Automator
 
-See also `AGENTS.md` (pointer to this file).
+See also `AGENTS.md` (pointer to this file), `docs/DEPLOYMENT.md` (production Docker/Caddy deployment) and `docs/RUNBOOK.md` / `docs/MANUAL_LIVE_STEPS.md` (operator and human-only live procedures).
 
 ## Project
 
