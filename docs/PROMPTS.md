@@ -34,9 +34,9 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #24.6 | Live read-only check | DONE | [24.6-live-read-only-check.md](prompts/24.6-live-read-only-check.md) |
 | #24.6 (fixes) | Fix CSV import and snapshot:fetch | DONE | [24.6-fix-csv-import-and-snapshot-fetch.md](prompts/24.6-fix-csv-import-and-snapshot-fetch.md) |
 | #24.7 | Read-only live check (TASK 0) | DONE | [24.7-read-only-live-check.md](prompts/24.7-read-only-live-check.md) |
-| #25 | Hardening | TODO | — |
-| #26 | Hardening | TODO | — |
-| #27 | Hardening | TODO | — |
+| #25 | Estimates and projections | DONE | [25-estimates-and-projections.md](prompts/25-estimates-and-projections.md) |
+| #26 | Hardening — E2E smoke, load, security, backups | DONE | [26-hardening.md](prompts/26-hardening.md) |
+| #27 | Hardening — RUNBOOK, manual live steps, master key rotation | TODO | — |
 | #28 | Hardening | TODO | — |
 | #29 | More platforms | TODO | — |
 | #30 | More platforms | TODO | — |

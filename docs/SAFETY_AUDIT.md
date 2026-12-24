@@ -1,4 +1,4 @@
-# SAFETY AUDIT — Prompt #24.5 (housekeeping)
+# SAFETY AUDIT — Prompts #24.5 and #26
 
 Read-only report. No code changes were made for this audit. Each item is answered yes/no with the proving file and test name.
 
@@ -29,3 +29,38 @@ All eight safety properties hold: **yes for (a), (c), (d), (e), (g), (h); no for
 - `apps/api/src/test/setupCleanup.ts` deletes only keys matching `${QUEUE_PREFIX}*` on that logical DB after each test.
 - Guard `assertTestRedis()` in `apps/api/src/test/setupEnv.ts` throws before any test runs unless `REDIS_URL` points to logical DB 15 or `QUEUE_PREFIX` starts with `test:`. Development keys use logical DB 0 and prefix `ssa:`, so tests can never touch them.
 - `apps/api/src/queue/__tests__/queues.test.ts` asserts the prefix matches `/^test:/` and `REDIS_URL` ends in `/15`.
+
+## Prompt #26 — hardening, E2E, load and security verification
+
+All flows used FakeConnector + Mock provider only; no live sites, no real LLM, no external hosts, no secrets in files/logs/commits.
+
+| Area | Result | Proof |
+|---|---|---|
+| API E2E smoke (import CSV with link columns → fetch snapshot → resolve links → generate + validators → approve with acknowledge → publish dry run → publish + verify → rollback + verify → history; canary credentials absent from responses and logs) | **Pass** | `apps/api/src/__tests__/e2e-smoke.test.ts` (1 test) |
+| Queue load: 2,000 items / 2 sites, 2 phases (fetch via FakeConnector, generate via Mock provider), worker stopped and restarted mid-phase, <3 min, bounded memory, no duplicates, per-site concurrency/rate limits enforced | **Pass** | `apps/api/src/__tests__/queue.load.ts` via `npm run test:load` (excluded from `npm test` by `apps/api/vitest.load.config.ts`); observed 131 s, RSS 240 MB, concurrency peak 3/3 (limit 3), rate/concurrency denials exercised |
+| Route enumeration: every Express route except `GET /health` and `POST /api/auth/login` returns 401 without session; every state-changing `/api` route rejects missing `X-Requested-With` with 403; admin-only rejects non-admin; every parameterized id route returns 404 across workspaces | **Pass** | `apps/api/src/__tests__/security.test.ts` (7 tests); enumeration is done at test time from `app._router.stack` |
+| SSRF protections, helmet headers, `httpOnly` + `SameSite=Lax` session cookie | **Pass** | `apps/api/src/__tests__/security.test.ts` + existing SSRF suite |
+| Canary secrets in responses and logs for full smoke flow | **Pass** | `apps/api/src/__tests__/e2e-smoke.test.ts` (canary consumer key/secret and WP app password never appear in response bodies, headers or captured console logs) |
+| Secret scan (`ck_`/`cs_` + 20+ hex, private keys, JWT-like tokens outside `.env*`) | **Pass** | `scripts/secret-scan.mjs`, `npm run secret:scan`, `apps/api/src/__tests__/backup-restore.test.ts` |
+| Backup / restore scripts and cycle test | **Pass (guards tested; cycle skipped: `pg_dump`/`pg_restore` not installed)** | `scripts/backup-db.sh`, `scripts/restore-db.sh`, `apps/api/src/__tests__/backup-restore.test.ts` — non-`_test` database refusal verified; explicit `SKIP` message when tools unavailable |
+| `npm audit` | **Reported only, no auto-upgrade** | totals: 2 critical, 4 high, 2 moderate; see below |
+
+### Bugs found and fixed during #26 security verification
+
+1. `apps/api/src/services/publish.ts`: `publishItem` and `rollbackItem` built the connector before checking that the item belonged to the caller's workspace, allowing a cross-workspace request to reach connector construction and return 400 instead of 404. Added `itemInWorkspace()` guard before any connector work.
+2. `apps/api/src/app.ts`: `/api/content/:id` was registered before `/api/content/pending`, so the literal path could be shadowed by the parameterized route. Registered `/api/content/pending` first.
+
+### `npm audit` high/critical findings (2026-12-23, report only)
+
+`npm audit --json` reports **2 critical, 4 high, 2 moderate** (no automatic upgrades performed):
+
+| Severity | Package | Advisory / reason | Available fix (major, not applied) |
+|---|---|---|---|
+| critical | `tinypool` | Prototype pollution gadget in worker options → RCE (two advisories) | `vitest@5.1.2` |
+| critical | `vitest` | Path traversal / arbitrary file read via `@vitest/mocker` redirect mock; depends on `tinypool` | `vitest@5.1.2` |
+| high | `zod` | Memory exhaustion on oversized constrained collections | `zod@4.6.7` |
+| high | `postcss` | XSS via unescaped `</style>` in stringify output; `sourceMappingURL` arbitrary `.map` file read / path traversal (4 advisories) | `next@16.5.3` |
+| high | `jsdom` | Via `parse5` | `jsdom@31.3.0` |
+| high | `parse5` | Denial of service through incorrect low-surrogate pairing | `jsdom@31.3.0` |
+
+Assessment: the critical `tinypool`/`vitest` issues affect the test runner only (dev dependency, never loaded by the API/worker runtime). `postcss`/`jsdom` are transitive dev/build dependencies of Next.js; `zod` is used at runtime with request size limits from Express. Upgrading requires major-version migrations (`vitest@5`, `zod@4`, `next@16`) and is left as a deliberate follow-up rather than an unreviewed auto-upgrade.

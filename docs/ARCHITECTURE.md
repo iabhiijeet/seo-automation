@@ -51,7 +51,14 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `apps/web` batches/settings UI (Prompt #24) — `/batches` list+create (dryRun preview) + `/batches/:id` detail/controls, no-worker banner from `/api/queues/status`, `/items` and `/failed` bulk actions enqueue batches, `/settings` renders redacted settings and admin-only PATCH; UI is client-only and never shows secrets (only `hasLlmKey` boolean).
 - Safety: nothing enqueues a publish job except an explicit `POST /api/batches` with `step: PUBLISH`; publish batches only accept APPROVED items with the latest APPROVED content version; conflicts are SKIPPED with a diff reason and never forced; live publishing is refused unless `ALLOW_LIVE_PUBLISH=true` (test fake connector excepted). Bulk approval is not implemented.
 
-## Testing (Prompt #13.5, #23)
+## Cost/time estimates and projections (Prompt #25)
+
+- `src/services/estimates.ts` — bounded (<= 1000 rows) samples from `GeneratedContent` (tokensIn/tokensOut and createdAt→updatedAt seconds; site attributed via `Item.siteId`) and successful `LlmCall` rows (latencyMs; site attributed via `purpose = ai:generate:item=<itemId>`), never mixing sites in a per-site projection. `percentile` uses linear interpolation; `summarize` returns `{ avg, p50, p90 }` or nulls for empty series. Cost comes from `estimateCost` + `hasPriceTier` against `src/ai/cost.ts` (unknown models return null cost / `cost_unknown`, never `$0`).
+- `GET /api/sites/:id/projection` (`src/routes/projection.ts`) — workspace-scoped; counts PENDING items, requires >= 5 samples of the configured provider/model (`insufficient_data` with `samplesNeeded` otherwise), flags `mockWarning: "mock data, not real"` for mock providers, and computes low (p50), expected (average) and high (p90) total cost and time at `min(concurrency / secondsPerItem, rateLimitPerMin / 60)` with all assumptions returned.
+- `src/queue/batches.ts` — GENERATE dry runs attach `projection` and report its expected cost as `costEstimate`; existing up-front cap guards and mid-run `STOPPED_BY_GUARD` remain unchanged.
+- `apps/web/src/lib/projection-utils.ts` + `(protected)/dashboard/page.tsx` — pure view model and Dashboard projection card (remaining items, cost/time ranges, samples used, assumptions, insufficient-data/mock warnings). `apps/web` remains UI-only.
+
+## Testing (Prompt #13.5, #23, #25)
 
 - Dedicated `siteseo_test` database; `src/test/testDatabaseUrl.ts` resolves `TEST_DATABASE_URL` / `DATABASE_URL` / default local `siteseo_test` and refuses any database whose name does not end in `_test`.
 - `src/test/globalSetup.ts` creates the `_test` database if missing and runs `prisma migrate deploy` against it.
@@ -59,7 +66,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
 - `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` (`test:ssa:<pid>:<ts>`) per run, and refuses to run when `REDIS_URL` is not logical DB 15 and the prefix does not start with `test:` — tests never touch development queue data.
 - Lint: ESLint 10 flat configs in the repo root, `apps/api`, `apps/web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended); `npm run lint` fails on errors (no `|| true`).
-- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Totals: 24 test files, 298 passed, 2 skipped (300 total).
+- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Latest totals: 28 API test files, 337 passed, 2 skipped (339 total); 12 web test files, 67 passed (67 total).
 
 ## Components (planned)
 
@@ -110,3 +117,8 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - Rate limiting on login: 5 attempts per 15 minutes per IP + email (in memory, moves to Redis later). (BUILT — Prompt #8)
 - AuditLog entries for login success, login failure, logout. (BUILT — Prompt #8)
 - Pino logger with redaction of authorization headers, cookies, passwords, keys, secrets. (BUILT)
+- Workspace isolation checked before connector construction in `publishItem` / `rollbackItem` (`itemInWorkspace`), returning 404 for cross-workspace ids. (BUILT — Prompt #26)
+- `/api/content/pending` registered before `/api/content/:id` (Prompt #26).
+- Helmet response headers and `httpOnly` + `SameSite=Lax` session cookie verified by tests (Prompt #26).
+- Deterministic verification layers: API E2E smoke with fakes (`src/__tests__/e2e-smoke.test.ts`), security/route-enumeration suite (`src/__tests__/security.test.ts`), and an on-demand 2,000-item / 2-site queue load test (`src/__tests__/queue.load.ts` via `npm run test:load`, excluded from `npm test`). (BUILT — Prompt #26)
+- Ops scripts in root `scripts/`: `backup-db.sh` (timestamped gitignored `backups/`), `restore-db.sh` (`--i-know-this-is-production` required for non-`_test` DB), `secret-scan.mjs` (`npm run secret:scan`). `npm audit` high/critical findings are documented (no auto-upgrade). (BUILT — Prompt #26)

@@ -323,6 +323,49 @@ Test the connection to a site by building its connector and calling `testConnect
 
 No credentials, ciphertext, or master key ever appear in responses, logs, or error messages.
 
+### GET /api/sites/:id/projection (Prompt #25)
+
+Workspace-scoped. Returns cost/time statistics and an estimate for the items still `PENDING` at the site's configured concurrency and rate limit, derived from `GeneratedContent` and successful `LlmCall` records for that site/model. At least 5 samples of the configured `LLM_PROVIDER`/`LLM_MODEL` are required; otherwise `status: "insufficient_data"`, `estimate: null`, and `samplesNeeded` say how many more are required. When the price table lacks the model, `status: "cost_unknown"` and no number is quoted. With a mock provider, `isMock: true` and `mockWarning: "mock data, not real"`.
+
+```json
+{
+  "siteId": "site-1",
+  "status": "ok",
+  "remainingItems": 18,
+  "samplesUsed": 12,
+  "samplesNeeded": 0,
+  "insufficientData": false,
+  "isMock": false,
+  "mockWarning": null,
+  "message": null,
+  "assumptions": {
+    "provider": "openai",
+    "model": "gpt-4o",
+    "concurrency": 2,
+    "rateLimitPerMin": 60,
+    "priceTable": "apps/api/src/ai/cost.ts (USD per 1K tokens; see docs/API.md to update)",
+    "percentileMethod": "linear interpolation over observed per-generation samples",
+    "costBasis": "estimateCost(provider, model, inputTokens, outputTokens) from the price table",
+    "timeBasis": "remainingItems / min(concurrency / secondsPerGeneration, rateLimitPerMin / 60), with secondsPerGeneration floored at 0.001s",
+    "rangeBasis": "low = p50 per item, expected = average per item, high = p90 per item",
+    "remainingStatus": "PENDING"
+  },
+  "estimate": {
+    "costUsd": { "low": 0.135, "expected": 0.18, "high": 0.27 },
+    "seconds": { "low": 60, "expected": 90, "high": 120 },
+    "effectiveRatePerSec": 0.2,
+    "perItem": {
+      "costUsd": { "p50": 0.0075, "avg": 0.01, "p90": 0.015 },
+      "seconds": { "p50": 2, "avg": 3, "p90": 4 }
+    }
+  }
+}
+```
+
+**Response (404):** Site not in the user's workspace. **Response (401):** Unauthorized. The same projection is included as `projection` on `GENERATE` dry runs (see `POST /api/batches`); existing cost-cap guards are unchanged.
+
+**Updating the price table:** edit `COST_TABLE` in `apps/api/src/ai/cost.ts` (USD per 1K input and output tokens, keyed by `provider` and `model`; `provider: "*"` matches any model of that provider). Prices are indicative and should be refreshed against each provider's current pricing page; `hasPriceTier` decides whether a model is priced, and unknown models return `cost_unknown` instead of a `$0` estimate.
+
 ## Import Endpoints
 
 All import endpoints are under `/api/sites/:id/import` and `/api/items`. All require a valid session cookie and are scoped to the user's workspace.
@@ -521,7 +564,7 @@ All endpoints require authentication, are workspace-scoped, enforce CSRF on stat
 
 Create a batch and enqueue its jobs. `step` is one of `FETCH`, `GENERATE`, `PUBLISH`. Provide `itemIds` or a `filter` (`status[]`, `q`); `maxItems` is capped per step (FETCH 500, GENERATE 200, PUBLISH 50 by default). `costCap` and `dryRun` apply mainly to GENERATE.
 
-- `dryRun: true` creates no batch and no jobs; returns `{ dryRun: true, eligible, skipped, costEstimate, costUnknown, maxItems }`.
+- `dryRun: true` creates no batch and no jobs; returns `{ dryRun: true, eligible, skipped, costEstimate, costUnknown, projection, maxItems }`, where `projection` (GENERATE only) is the same cost/time range object as `GET /api/sites/:id/projection`.
 - Eligibility: FETCH → PENDING/FAILED; GENERATE → PENDING/FAILED (APPROVED/PUBLISHING/PUBLISHED refused); PUBLISH → APPROVED only.
 - PUBLISH is refused (409) when `ALLOW_LIVE_PUBLISH` is false and the connector is not the test fake.
 
@@ -550,6 +593,13 @@ Returns the safe guard defaults/current values, plus `llmProvider`, `llmModel`, 
 ### PATCH /api/settings (admin only)
 
 Updates guard settings: `fetchMaxItemsPerBatch`, `generateMaxItemsPerBatch`, `publishMaxItemsPerBatch`, `generateCostCapUsd`, `circuitBreakerConsecutive`, `circuitBreakerRatePct`, `circuitBreakerMinSamples`. **403** for non-admin, **400** for invalid values.
+
+## Hardening and verification (Prompt #26)
+
+- Runtime route enumeration in `apps/api/src/__tests__/security.test.ts` verifies that every Express route except `GET /health` and `POST /api/auth/login` returns **401** without a session, every state-changing `/api` route rejects a missing `X-Requested-With` header with **403**, admin-only routes (e.g. `PATCH /api/settings`) reject non-admins with **403**, and every parameterized id route returns **404** for cross-workspace ids.
+- `/api/content/pending` is registered before `/api/content/:id` so the literal path is never shadowed.
+- `publishItem` and `rollbackItem` check item workspace membership before constructing a connector, so cross-workspace requests always return **404** without touching a connector.
+- Operational scripts (not HTTP routes): `npm run test:load` (heavy queue load test), `npm run secret:scan`, `npm run backup:db`, `npm run restore:db`. See `docs/SAFETY_AUDIT.md` and `docs/RUNBOOK.md` (Prompt #27) for details.
 
 ## Status Codes
 

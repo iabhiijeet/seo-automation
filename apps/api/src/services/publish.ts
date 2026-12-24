@@ -241,7 +241,18 @@ export interface PublishOptions {
   fetchPublicPage?: (url: string) => Promise<{ title?: string | null; metaDescription?: string | null } | null>;
 }
 
+async function itemInWorkspace(itemId: string, workspaceId: string): Promise<boolean> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, site: { workspaceId } },
+    select: { id: true },
+  });
+  return !!item;
+}
+
 export async function publishItem(opts: PublishOptions) {
+  if (!(await itemInWorkspace(opts.itemId, opts.workspaceId))) {
+    return { status: 404, body: { error: "Item not found" } };
+  }
   const { site, connector } = await getConnectorByItem(opts.itemId);
   assertLivePublishAllowed(connector, "publish");
 
@@ -409,6 +420,9 @@ async function restoreOriginal(connector: Connector, item: any, originalPatch: M
 }
 
 export async function rollbackItem(opts: { itemId: string; force?: boolean; userId?: string; workspaceId: string }) {
+  if (!(await itemInWorkspace(opts.itemId, opts.workspaceId))) {
+    return { status: 404, body: { error: "Item not found" } };
+  }
   const { connector } = await getConnectorByItem(opts.itemId);
   assertLivePublishAllowed(connector, "rollback");
 

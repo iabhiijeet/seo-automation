@@ -31,6 +31,7 @@ import {
   deleteSiteHandler,
   testSiteConnectionHandler,
 } from "./routes/sites";
+import { siteProjectionHandler } from "./routes/projection";
 import {
   importCsvHandler,
   importListingHandler,
@@ -105,6 +106,7 @@ export function createApp(): Application {
   app.patch("/api/sites/:id", updateSiteHandler);
   app.delete("/api/sites/:id", deleteSiteHandler);
   app.post("/api/sites/:id/test", testSiteConnectionHandler);
+  app.get("/api/sites/:id/projection", siteProjectionHandler as any);
 
   // Import routes
   app.post("/api/sites/:id/import/csv", importCsvHandler as any);
@@ -137,8 +139,8 @@ export function createApp(): Application {
   // Dashboard / system / generate / retry (Prompts #18–#22)
   app.get("/api/system/status", systemStatusHandler as any);
   app.get("/api/stats", statsHandler as any);
-  app.get("/api/content/:id", contentHandler as any);
   app.get("/api/content/pending", contentPendingHandler as any);
+  app.get("/api/content/:id", contentHandler as any);
   app.post("/api/items/:id/generate", generateHandler as any);
   app.post("/api/items/:id/retry", retryHandler as any);
 

@@ -310,4 +310,6 @@ RUNNING, COMPLETED, FAILED, CANCELLED
 - **onDelete: SetNull** for User → GeneratedContent/PublishingLog — preserves history when user is removed.
 - **cuid IDs** — URL-safe, sortable, collision-resistant identifiers.
 - **Json fields** for flexible content (fields, limits, rules, normalized, raw, details, issues, requestSummary).
+- **No new tables for projections (Prompt #25)**: `LlmCall` (latencyMs, inputTokens, outputTokens, success, purpose) and `GeneratedContent` (tokensIn, tokensOut, createdAt/updatedAt, issues.costEstimate) are sampled on demand with bounded `take`; `purpose = ai:generate:item=<itemId>` attributes `LlmCall` rows to a site via `Item.siteId`. Price tiers live in code (`apps/api/src/ai/cost.ts`), not in the DB.
 - **@@unique([workspaceId, baseUrl])** on Site — prevents duplicate sites per workspace; returns 409 on conflict.
+- **No schema changes in Prompts #25–#26**: cost/time estimates, projections, E2E smoke, load test and security hardening all use existing models and `test:`-prefixed isolated Redis keys.

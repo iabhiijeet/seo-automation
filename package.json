@@ -9,7 +9,11 @@
     "dev:api": "cd apps/api && npm run dev",
     "dev:web": "cd apps/web && npm run dev",
     "build:web": "cd apps/web && npm run build",
-    "test:api": "cd apps/api && npm test"
+    "test:api": "cd apps/api && npm test",
+    "secret:scan": "node scripts/secret-scan.mjs",
+    "backup:db": "bash scripts/backup-db.sh",
+    "restore:db": "bash scripts/restore-db.sh",
+    "rotate:master-key": "tsx --env-file-if-exists=apps/api/.env scripts/rotate-master-key.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
