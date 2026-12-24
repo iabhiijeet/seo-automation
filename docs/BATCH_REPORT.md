@@ -20,7 +20,7 @@
 - `24628dd` — `Docs: finalize batch report for #0-#27`
 - `ff7c2f0` — `Prompt #27.5: fix test timeout flake`
 - `53bc816` — `Docs: record #27.5 commit hash in batch report`
-- `PENDING` — `Prompt #28: deployment` (this commit)
+- `d62e449` — `Prompt #28: deployment`
 
 ## Verification (real totals)
 
