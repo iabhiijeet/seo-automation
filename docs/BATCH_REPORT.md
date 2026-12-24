@@ -15,7 +15,7 @@
 - `775301c` — `TASK 0: read-only live check` (docs/FINDINGS.md, PROMPTS, prompt file)
 - `8c421c8` — `Prompt #25: Estimates and projections`
 - `fba8dc0` — `Prompt #26: Hardening — E2E smoke, load, security, backups`
-- `PENDING` — `Prompt #27: Hardening — RUNBOOK, manual live steps, master key rotation` (this commit; see git log)
+- `3c979b4` — `Prompt #27: Hardening — RUNBOOK, manual live steps, master key rotation`
 
 ## Verification (real totals)
 
