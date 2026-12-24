@@ -9,20 +9,23 @@ export class CryptoError extends Error {
   }
 }
 
-function getMasterKey(): Buffer {
-  const masterKeyB64 = process.env.MASTER_KEY;
+export function normalizeMasterKey(masterKeyB64: string | undefined, label = "MASTER_KEY"): Buffer {
   if (!masterKeyB64) {
-    throw new CryptoError("MASTER_KEY is not configured");
+    throw new CryptoError(`${label} is not configured`);
   }
   const key = Buffer.from(masterKeyB64, "base64");
   if (key.length !== 32) {
-    throw new CryptoError("MASTER_KEY must decode to exactly 32 bytes");
+    throw new CryptoError(`${label} must decode to exactly 32 bytes`);
   }
   return key;
 }
 
-export function encrypt(plaintext: string): string {
-  const key = getMasterKey();
+function getMasterKey(): Buffer {
+  return normalizeMasterKey(process.env.MASTER_KEY);
+}
+
+export function encryptWithKey(plaintext: string, key: Buffer): string {
+  if (key.length !== 32) throw new CryptoError("Encryption key must be exactly 32 bytes");
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   const ciphertext = Buffer.concat([
@@ -33,8 +36,8 @@ export function encrypt(plaintext: string): string {
   return `${KEY_ID}:${iv.toString("base64url")}:${tag.toString("base64url")}:${ciphertext.toString("base64url")}`;
 }
 
-export function decrypt(payload: string): string {
-  const key = getMasterKey();
+export function decryptWithKey(payload: string, key: Buffer): string {
+  if (key.length !== 32) throw new CryptoError("Decryption key must be exactly 32 bytes");
   const parts = payload.split(":");
   if (parts.length !== 4) {
     throw new CryptoError("Invalid encrypted payload format");
@@ -76,10 +79,26 @@ export function decrypt(payload: string): string {
   return plaintext;
 }
 
+export function encrypt(plaintext: string): string {
+  return encryptWithKey(plaintext, getMasterKey());
+}
+
+export function decrypt(payload: string): string {
+  return decryptWithKey(payload, getMasterKey());
+}
+
+export function encryptJsonWithKey(obj: unknown, key: Buffer): string {
+  return encryptWithKey(JSON.stringify(obj), key);
+}
+
+export function decryptJsonWithKey<T = unknown>(payload: string, key: Buffer): T {
+  return JSON.parse(decryptWithKey(payload, key)) as T;
+}
+
 export function encryptJson(obj: unknown): string {
-  return encrypt(JSON.stringify(obj));
+  return encryptJsonWithKey(obj, getMasterKey());
 }
 
 export function decryptJson<T = unknown>(payload: string): T {
-  return JSON.parse(decrypt(payload)) as T;
+  return JSON.parse(decryptWithKey(payload, getMasterKey())) as T;
 }
