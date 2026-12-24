@@ -18,7 +18,7 @@
 - `fba8dc0` — `Prompt #26: Hardening — E2E smoke, load, security, backups`
 - `3c979b4` — `Prompt #27: Hardening — RUNBOOK, manual live steps, master key rotation`
 - `24628dd` — `Docs: finalize batch report for #0-#27`
-- `PENDING` — `Prompt #27.5: fix test timeout flake` (this commit)
+- `ff7c2f0` — `Prompt #27.5: fix test timeout flake`
 
 ## Verification (real totals)
 
