@@ -5,7 +5,7 @@
  * successful LlmCall records logged by the resilience wrapper. All queries are
  * bounded (take <= MAX_SAMPLE_ROWS); we never load whole catalogs into memory.
  *
- * To update prices, edit apps/api/src/ai/cost.ts COST_TABLE. See docs/API.md.
+ * To update prices, edit api/src/ai/cost.ts COST_TABLE. See docs/API.md.
  */
 import { prisma } from "../lib/db";
 import { estimateCost, hasPriceTier } from "../ai/cost";
@@ -291,7 +291,7 @@ export async function getProjection(siteId: string): Promise<Projection | null> 
     model,
     concurrency: site.concurrency,
     rateLimitPerMin: site.rateLimitPerMin,
-    priceTable: "apps/api/src/ai/cost.ts (USD per 1K tokens; see docs/API.md to update)",
+    priceTable: "api/src/ai/cost.ts (USD per 1K tokens; see docs/API.md to update)",
     percentileMethod: "linear interpolation over observed per-generation samples",
     costBasis: "estimateCost(provider, model, inputTokens, outputTokens) from the price table",
     timeBasis:
@@ -326,7 +326,7 @@ export async function getProjection(siteId: string): Promise<Projection | null> 
       status: "cost_unknown",
       insufficientData: false,
       estimate: null,
-      message: `insufficient data: no price table entry for ${provider}/${model}; update apps/api/src/ai/cost.ts.`,
+      message: `insufficient data: no price table entry for ${provider}/${model}; update api/src/ai/cost.ts.`,
     };
   }
 

@@ -54,7 +54,7 @@ for (const file of dockerfiles) {
 
 // 2. .dockerignore files must exclude .env, node_modules, .next, scripts/out, docs/.
 const requiredIgnores = [".env", "node_modules", ".next", "scripts/out", "docs/"];
-for (const rel of [".dockerignore", "apps/api/.dockerignore", "apps/web/.dockerignore"]) {
+for (const rel of [".dockerignore", "api/.dockerignore", "web/.dockerignore"]) {
   const text = read(rel);
   for (const pattern of requiredIgnores) {
     if (!text.split(/\r?\n/).some((line) => line.includes(pattern))) {

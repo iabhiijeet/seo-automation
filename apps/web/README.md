@@ -1,3 +1,3 @@
 # SiteSEO Automator web app (Next.js placeholder)
 
-Placeholder for apps/web. No code yet.
+Frontend (Next.js App Router, UI only) of SiteSEO Automator, rooted at `apps/`.

@@ -11,9 +11,10 @@ The first connected site is fifozone.com (WooCommerce + Rank Math, 70,000+ produ
 ## Stack
 
 TypeScript monorepo (npm workspaces):
-- `apps/api` — Node, Express, Prisma, PostgreSQL, later BullMQ + Redis
-- `apps/web` — Next.js App Router, TypeScript, Tailwind, shadcn/ui, TanStack Query (UI only)
+- `api` — Backend: Node, Express, Prisma, PostgreSQL, BullMQ + Redis
+- `web` — Frontend: Next.js App Router, TypeScript, Tailwind, shadcn/ui, TanStack Query (UI only)
 - `packages/shared` — zod schemas, types
+- `apps/` is the project root: all workspace code, dependencies, Docker/compose files, scripts and docs live here.
 
 ## Core concepts
 
@@ -21,7 +22,7 @@ Workspace, User, Site, Connector (platform adapter), SeoAdapter (Rank Math / Yoa
 
 ## Hard rules
 
-- Next.js (apps/web) is UI only: no business logic, no connector or AI calls, no secrets, no database access. It talks only to the Express API through a typed API client.
+- Next.js (`web`) is UI only: no business logic, no connector or AI calls, no secrets, no database access. It talks only to the Express API through a typed API client.
 - No hardcoded domain, product names or platform assumptions outside a connector.
 - Connectors declare a write allow-list; anything else is rejected in code. Connectors never touch slug, price, stock, SKU, images or categories.
 - Per-site credentials are encrypted at rest (AES-256-GCM, master key in env) and never returned to the frontend, never written to docs or logs.

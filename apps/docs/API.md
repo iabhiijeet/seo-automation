@@ -343,7 +343,7 @@ Workspace-scoped. Returns cost/time statistics and an estimate for the items sti
     "model": "gpt-4o",
     "concurrency": 2,
     "rateLimitPerMin": 60,
-    "priceTable": "apps/api/src/ai/cost.ts (USD per 1K tokens; see docs/API.md to update)",
+    "priceTable": "api/src/ai/cost.ts (USD per 1K tokens; see docs/API.md to update)",
     "percentileMethod": "linear interpolation over observed per-generation samples",
     "costBasis": "estimateCost(provider, model, inputTokens, outputTokens) from the price table",
     "timeBasis": "remainingItems / min(concurrency / secondsPerGeneration, rateLimitPerMin / 60), with secondsPerGeneration floored at 0.001s",
@@ -364,7 +364,7 @@ Workspace-scoped. Returns cost/time statistics and an estimate for the items sti
 
 **Response (404):** Site not in the user's workspace. **Response (401):** Unauthorized. The same projection is included as `projection` on `GENERATE` dry runs (see `POST /api/batches`); existing cost-cap guards are unchanged.
 
-**Updating the price table:** edit `COST_TABLE` in `apps/api/src/ai/cost.ts` (USD per 1K input and output tokens, keyed by `provider` and `model`; `provider: "*"` matches any model of that provider). Prices are indicative and should be refreshed against each provider's current pricing page; `hasPriceTier` decides whether a model is priced, and unknown models return `cost_unknown` instead of a `$0` estimate.
+**Updating the price table:** edit `COST_TABLE` in `api/src/ai/cost.ts` (USD per 1K input and output tokens, keyed by `provider` and `model`; `provider: "*"` matches any model of that provider). Prices are indicative and should be refreshed against each provider's current pricing page; `hasPriceTier` decides whether a model is priced, and unknown models return `cost_unknown` instead of a `$0` estimate.
 
 ## Import Endpoints
 
@@ -596,7 +596,7 @@ Updates guard settings: `fetchMaxItemsPerBatch`, `generateMaxItemsPerBatch`, `pu
 
 ## Hardening and verification (Prompt #26)
 
-- Runtime route enumeration in `apps/api/src/__tests__/security.test.ts` verifies that every Express route except `GET /health` and `POST /api/auth/login` returns **401** without a session, every state-changing `/api` route rejects a missing `X-Requested-With` header with **403**, admin-only routes (e.g. `PATCH /api/settings`) reject non-admins with **403**, and every parameterized id route returns **404** for cross-workspace ids.
+- Runtime route enumeration in `api/src/__tests__/security.test.ts` verifies that every Express route except `GET /health` and `POST /api/auth/login` returns **401** without a session, every state-changing `/api` route rejects a missing `X-Requested-With` header with **403**, admin-only routes (e.g. `PATCH /api/settings`) reject non-admins with **403**, and every parameterized id route returns **404** for cross-workspace ids.
 - `/api/content/pending` is registered before `/api/content/:id` so the literal path is never shadowed.
 - `publishItem` and `rollbackItem` check item workspace membership before constructing a connector, so cross-workspace requests always return **404** without touching a connector.
 - Operational scripts (not HTTP routes): `npm run test:load` (heavy queue load test), `npm run secret:scan`, `npm run check:deploy-config` (fails on Dockerfile `.env` copies or published Postgres/Redis ports), `npm run backup:db`, `npm run restore:db` (both support `--compose` for the internal-only prod database), `npm run rotate:master-key -- --dry-run` / `npm run rotate:master-key` (`MASTER_KEY` + `NEW_MASTER_KEY` env only, never printed). Master key rotation is a CLI operation because it must re-encrypt DB rows with both keys; there is no HTTP endpoint for secrets. See `docs/SAFETY_AUDIT.md`, `docs/RUNBOOK.md`, `docs/MANUAL_LIVE_STEPS.md` (Prompt #27) and `docs/DEPLOYMENT.md` (Prompt #28) for details.

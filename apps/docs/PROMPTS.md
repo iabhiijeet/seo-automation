@@ -23,7 +23,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #15 | Internal link suggestions | DONE | [15-internal-link-suggestions.md](prompts/15-internal-link-suggestions.md) |
 | #16 | Approve, publish, verify, rollback | DONE | [16-publish-approve-verify-rollback.md](prompts/16-publish-approve-verify-rollback.md) |
 | #17 | Generic connector | DONE | [17-generic-connector.md](prompts/17-generic-connector.md) |
-| #18 | Frontend shell (apps/web) | DONE | [18-dashboard-shell.md](prompts/18-dashboard-shell.md) |
+| #18 | Frontend shell (web) | DONE | [18-dashboard-shell.md](prompts/18-dashboard-shell.md) |
 | #19 | Sites page | DONE | [19-sites-page.md](prompts/19-sites-page.md) |
 | #20 | Items page | DONE | [20-items-page.md](prompts/20-items-page.md) |
 | #21 | Review screen | DONE | [21-review-screen.md](prompts/21-review-screen.md) |
@@ -40,6 +40,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #27.5 | Fix test timeout flake | DONE | [27.5-fix-test-timeout-flake.md](prompts/27.5-fix-test-timeout-flake.md) |
 | #28 | Deployment | DONE | [28-deployment.md](prompts/28-deployment.md) |
 | #28.6 | Start servers, root route and workspace layout | DONE | [28.6-folder-structure-and-root-route.md](prompts/28.6-folder-structure-and-root-route.md) |
+| #28.7 | `apps/` as project root (`api` backend, `web` frontend) | DONE | [28.7-apps-as-project-root.md](prompts/28.7-apps-as-project-root.md) |
 | #29 | More platforms | TODO | — |
 | #30 | More platforms | TODO | — |
 | #31 | More platforms | TODO | — |

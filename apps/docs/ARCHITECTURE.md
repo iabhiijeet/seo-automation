@@ -6,11 +6,13 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Layout
 
-- `apps/api` — Node, Express, Prisma, PostgreSQL. Owns all backend code, backend dependencies, Prisma schema/migrations/seed and backend CLI scripts. (BUILT — foundation; layout cleaned in Prompt #28.6)
-- `apps/web` — Next.js App Router UI only. Owns all frontend code and frontend dependencies (including `next.config.js` and `src/middleware.ts`); talks only to the Express API through a typed API client. (BUILT; layout cleaned in Prompt #28.6)
+`apps/` is the project root (Prompt #28.7); the enclosing `seo-automation/` directory holds only `.git` and local harness metadata. Everything — workspaces, `package.json`/`package-lock.json`, Dockerfiles, compose files, `scripts/`, `docs/` and markdown docs — lives under `apps/`.
+
+- `api` — **Backend**: Node, Express, Prisma, PostgreSQL. Owns all backend code, backend dependencies, Prisma schema/migrations/seed and backend CLI scripts. (BUILT — foundation; layout cleaned in Prompt #28.6)
+- `web` — **Frontend**: Next.js App Router UI only. Owns all frontend code and frontend dependencies (including `next.config.js` and `src/middleware.ts`); talks only to the Express API through a typed API client. (BUILT; layout cleaned in Prompt #28.6)
 - `packages/shared` — zod schemas, types and its own devDependencies shared between api and web. (BUILT)
-- Root `package.json` contains workspace scripts only; no backend/frontend runtime or dev dependencies are declared at the root. Repo-wide ops scripts stay in `scripts/` (secret scan, deploy config guard, DB backup/restore). (Prompt #28.6)
-- `apps/api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, `04-test-seo-write.ts`, and `05-test-alt-text.ts`. (BUILT)
+- `apps/package.json` contains workspace scripts only; no backend/frontend runtime or dev dependencies are declared at the root. Repo-wide ops scripts stay in `apps/scripts/` (secret scan, deploy config guard, DB backup/restore). (Prompt #28.6, re-rooted in #28.7)
+- `api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, `04-test-seo-write.ts`, and `05-test-alt-text.ts`. (BUILT)
 
 ## Components (backend)
 
@@ -35,10 +37,10 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
 - `src/services/csv.ts` — single shared `csv-parse/sync` CSV reader and row/column planner (BOM/CRLF/quoted multi-line cells, true file line numbers, header detection) used by `scripts/import-csv.ts`, `src/routes/import.ts`, `src/routes/generic.ts`, and `src/ai/links.ts`. (Prompt #24.6 fixes)
 - `src/services/itemSelection.ts` — SQL `NOT EXISTS`/`EXISTS` item selection before `ORDER BY`/`LIMIT` for `scripts/snapshot-fetch.ts` and `scripts/ai-batch.ts`. (Prompt #24.6 fixes)
-- `src/services/migrations.ts` — pending Prisma migration check (local `apps/api/prisma/migrations` vs `_prisma_migrations`) used at API/worker startup and by `/health`. (Prompt #24.6 fixes)
+- `src/services/migrations.ts` — pending Prisma migration check (local `api/prisma/migrations` vs `_prisma_migrations`) used at API/worker startup and by `/health`. (Prompt #24.6 fixes)
 - `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class (evidence-based `getCapabilityDetails()`), ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); `GENERIC` registered to `GenericConnector` (Prompt #17: HMAC webhook writes, CSV/JSON import, export, SSRF guard). WordPress/Shopify remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter, #17 Generic connector)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
-- `prisma/schema.prisma` (in `apps/api`) — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
+- `prisma/schema.prisma` (in `api`) — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
 ## Queue and batch processing (Prompt #23)
 
@@ -49,7 +51,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/queue/worker.ts` — one BullMQ Worker per queue. Calls the existing services only (`fetchAndSnapshot`, `GenerationService.run`, `publishItem`); no duplicated business logic. Transient errors retry with jittered exponential backoff; validation/auth/permission/conflict errors are `UnrecoverableError` (no retry); `RateLimitError.retryAfterMs` moves the job to delayed. Circuit breaker stops batches; repeated 401/403/429 pauses the whole site. Stalled jobs are recovered by BullMQ. Graceful shutdown finishes current jobs, clears heartbeats and closes connections.
 - `src/worker.ts` — standalone entrypoint (`npm run start:worker`) separate from the HTTP server, with signal handlers, fail-fast env validation, and startup pending-migration check.
 - `src/routes/batches.ts`, `src/routes/settings.ts` — auth/workspace/zod/CSRF-compliant API for batches, queue status and settings.
-- `apps/web` batches/settings UI (Prompt #24) — `/batches` list+create (dryRun preview) + `/batches/:id` detail/controls, no-worker banner from `/api/queues/status`, `/items` and `/failed` bulk actions enqueue batches, `/settings` renders redacted settings and admin-only PATCH; UI is client-only and never shows secrets (only `hasLlmKey` boolean).
+- `web` batches/settings UI (Prompt #24) — `/batches` list+create (dryRun preview) + `/batches/:id` detail/controls, no-worker banner from `/api/queues/status`, `/items` and `/failed` bulk actions enqueue batches, `/settings` renders redacted settings and admin-only PATCH; UI is client-only and never shows secrets (only `hasLlmKey` boolean).
 - Safety: nothing enqueues a publish job except an explicit `POST /api/batches` with `step: PUBLISH`; publish batches only accept APPROVED items with the latest APPROVED content version; conflicts are SKIPPED with a diff reason and never forced; live publishing is refused unless `ALLOW_LIVE_PUBLISH=true` (test fake connector excepted). Bulk approval is not implemented.
 
 ## Cost/time estimates and projections (Prompt #25)
@@ -57,7 +59,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/estimates.ts` — bounded (<= 1000 rows) samples from `GeneratedContent` (tokensIn/tokensOut and createdAt→updatedAt seconds; site attributed via `Item.siteId`) and successful `LlmCall` rows (latencyMs; site attributed via `purpose = ai:generate:item=<itemId>`), never mixing sites in a per-site projection. `percentile` uses linear interpolation; `summarize` returns `{ avg, p50, p90 }` or nulls for empty series. Cost comes from `estimateCost` + `hasPriceTier` against `src/ai/cost.ts` (unknown models return null cost / `cost_unknown`, never `$0`).
 - `GET /api/sites/:id/projection` (`src/routes/projection.ts`) — workspace-scoped; counts PENDING items, requires >= 5 samples of the configured provider/model (`insufficient_data` with `samplesNeeded` otherwise), flags `mockWarning: "mock data, not real"` for mock providers, and computes low (p50), expected (average) and high (p90) total cost and time at `min(concurrency / secondsPerItem, rateLimitPerMin / 60)` with all assumptions returned.
 - `src/queue/batches.ts` — GENERATE dry runs attach `projection` and report its expected cost as `costEstimate`; existing up-front cap guards and mid-run `STOPPED_BY_GUARD` remain unchanged.
-- `apps/web/src/lib/projection-utils.ts` + `(protected)/dashboard/page.tsx` — pure view model and Dashboard projection card (remaining items, cost/time ranges, samples used, assumptions, insufficient-data/mock warnings). `apps/web` remains UI-only.
+- `web/src/lib/projection-utils.ts` + `(protected)/dashboard/page.tsx` — pure view model and Dashboard projection card (remaining items, cost/time ranges, samples used, assumptions, insufficient-data/mock warnings). `web` remains UI-only.
 
 ## Testing (Prompt #13.5, #23, #25)
 
@@ -66,14 +68,14 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
 - `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` (`test:ssa:<pid>:<ts>`) per run, and refuses to run when `REDIS_URL` is not logical DB 15 and the prefix does not start with `test:` — tests never touch development queue data.
-- Lint: ESLint 10 flat configs in `apps/api`, `apps/web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended), each declaring its own lint devDependencies; `npm run lint --workspaces` fails on errors (no `|| true`).
+- Lint: ESLint 10 flat configs in `api`, `web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended), each declaring its own lint devDependencies; `npm run lint --workspaces` fails on errors (no `|| true`).
 - `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Latest totals: 33 API test files, 358 passed, 2 skipped (360 total); 12 web test files, 67 passed (67 total).
 
 ## Frontend routing and auth gate (Prompt #28.6)
 
-- `apps/web/src/app/page.tsx` redirects `/` to `/dashboard` (307) so the root URL is never a 404.
-- `apps/web/src/middleware.ts` lives inside `src/` (next to `src/app`), which Next.js requires for middleware to be compiled; the previous root-level `apps/web/middleware.ts` was ignored (`middleware-manifest.json` was empty). It redirects unauthenticated requests for protected paths to `/login` and lets `/login`, `/api`, `_next`, static assets and `/favicon.ico` through. The API remains the session gatekeeper.
-- `apps/web/next.config.js` is the single Next.js config (stale `next.config.ts` and root `next.config.js` removed): dev rewrites `/api/*` to `http://127.0.0.1:4000/api/*`, production uses Caddy, and `output: "standalone"` with `outputFileTracingRoot` at repo root.
+- `web/src/app/page.tsx` redirects `/` to `/dashboard` (307) so the root URL is never a 404.
+- `web/src/middleware.ts` lives inside `src/` (next to `src/app`), which Next.js requires for middleware to be compiled; the previous root-level `web/middleware.ts` was ignored (`middleware-manifest.json` was empty). It redirects unauthenticated requests for protected paths to `/login` and lets `/login`, `/api`, `_next`, static assets and `/favicon.ico` through. The API remains the session gatekeeper.
+- `web/next.config.js` is the single Next.js config (stale `next.config.ts` and root `next.config.js` removed): dev rewrites `/api/*` to `http://127.0.0.1:4000/api/*`, production uses Caddy, and `output: "standalone"` with `outputFileTracingRoot` at the project root `apps/`.
 
 ## Components (planned)
 
@@ -128,9 +130,9 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `/api/content/pending` registered before `/api/content/:id` (Prompt #26).
 - Helmet response headers and `httpOnly` + `SameSite=Lax` session cookie verified by tests (Prompt #26).
 - Deterministic verification layers: API E2E smoke with fakes (`src/__tests__/e2e-smoke.test.ts`), security/route-enumeration suite (`src/__tests__/security.test.ts`), and an on-demand 2,000-item / 2-site queue load test (`src/__tests__/queue.load.ts` via `npm run test:load`, excluded from `npm test`). (BUILT — Prompt #26)
-- Master key rotation: `apps/api/src/lib/crypto.ts` exports `normalizeMasterKey`, `encryptWithKey`, `decryptWithKey`; `apps/api/src/services/masterKeyRotation.ts` re-encrypts all `Site.encryptedCredentials` and `Site.webhookSecretEnc` in one verified transaction; `apps/api/scripts/rotate-master-key.ts` (`npm run rotate:master-key`, `--dry-run`) reads keys from `MASTER_KEY`/`NEW_MASTER_KEY` only and never prints keys or plaintext. (BUILT — Prompt #27)
+- Master key rotation: `api/src/lib/crypto.ts` exports `normalizeMasterKey`, `encryptWithKey`, `decryptWithKey`; `api/src/services/masterKeyRotation.ts` re-encrypts all `Site.encryptedCredentials` and `Site.webhookSecretEnc` in one verified transaction; `api/scripts/rotate-master-key.ts` (`npm run rotate:master-key`, `--dry-run`) reads keys from `MASTER_KEY`/`NEW_MASTER_KEY` only and never prints keys or plaintext. (BUILT — Prompt #27)
 - Operator documentation: `docs/RUNBOOK.md` and `docs/MANUAL_LIVE_STEPS.md` (linked from `CLAUDE.md` and `docs/HANDOFF.md`). (Prompt #27)
 - Test handle lifecycle: shared `IORedis` client, BullMQ `Queue` map and active `WorkerHandles` are cached on `globalThis` and closed in `setupCleanup.ts` `afterAll`; DB/Redis-backed files run serialized on one fork. (BUILT — Prompt #27.5)
 - Ops scripts in root `scripts/`: `backup-db.sh` (timestamped gitignored `backups/`, `--compose` mode for unpublished prod DB), `restore-db.sh` (`--i-know-this-is-production` required for non-`_test` DB, `--compose` mode), `secret-scan.mjs` (`npm run secret:scan`), `check-deployment-config.mjs` (`npm run check:deploy-config`, fails on Dockerfile `.env` copies or published Postgres/Redis ports). `npm audit` high/critical findings are documented (no auto-upgrade). (BUILT — Prompt #26/#28)
-- Production deployment (Prompt #28): multi-stage non-root `apps/api/Dockerfile` (api + worker share `siteseo-api:prod`, Prisma CLI/engines for one-shot migrations) and `apps/web/Dockerfile` (Next.js standalone, no secrets, UI only); `docker-compose.prod.yml` with internal-only postgres/redis, one-shot `migrate` (`npx prisma migrate deploy`, `service_completed_successfully`), api/worker/web/Caddy (`{$DOMAIN}` automatic HTTPS, `/api` proxy, `COOKIE_SECURE=true`, `ALLOW_LIVE_PUBLISH=false`), health checks, restart policies, named volumes, `json-file` log rotation. Specs in `.env.production.example` and `docs/DEPLOYMENT.md`.
-- Build fix required by production images: `apps/api/tsconfig.json` sets `noEmit: false` so `npm run build -w apps/api` emits `dist/server.js` and `dist/worker.js`; `bcrypt`, `cookie-parser`, `jsonwebtoken` are declared in `apps/api` dependencies so `npm ci --omit=dev` installs every runtime module.
+- Production deployment (Prompt #28): multi-stage non-root `api/Dockerfile` (api + worker share `siteseo-api:prod`, Prisma CLI/engines for one-shot migrations) and `web/Dockerfile` (Next.js standalone, no secrets, UI only); `docker-compose.prod.yml` with internal-only postgres/redis, one-shot `migrate` (`npx prisma migrate deploy`, `service_completed_successfully`), api/worker/web/Caddy (`{$DOMAIN}` automatic HTTPS, `/api` proxy, `COOKIE_SECURE=true`, `ALLOW_LIVE_PUBLISH=false`), health checks, restart policies, named volumes, `json-file` log rotation. Specs in `.env.production.example` and `docs/DEPLOYMENT.md`.
+- Build fix required by production images: `api/tsconfig.json` sets `noEmit: false` so `npm run build -w api` emits `dist/server.js` and `dist/worker.js`; `bcrypt`, `cookie-parser`, `jsonwebtoken` are declared in `api` dependencies so `npm ci --omit=dev` installs every runtime module.

@@ -49,7 +49,7 @@ fi
 
 DB_URL="${BACKUP_DATABASE_URL:-${DATABASE_URL:-}}"
 if [[ -z "$DB_URL" ]]; then
-  echo "ERROR: set BACKUP_DATABASE_URL or DATABASE_URL (from apps/api/.env) before backing up." >&2
+  echo "ERROR: set BACKUP_DATABASE_URL or DATABASE_URL (from api/.env) before backing up." >&2
   exit 1
 fi
 

@@ -2,19 +2,20 @@
   "name": "siteseo-automator",
   "private": true,
   "workspaces": [
-    "apps/*",
+    "api",
+    "web",
     "packages/*"
   ],
   "scripts": {
-    "dev:api": "npm run dev -w apps/api",
-    "dev:web": "npm run dev -w apps/web",
-    "build:web": "npm run build -w apps/web",
-    "test:api": "npm test -w apps/api",
+    "dev:api": "npm run dev -w api",
+    "dev:web": "npm run dev -w web",
+    "build:web": "npm run build -w web",
+    "test:api": "npm test -w api",
     "secret:scan": "node scripts/secret-scan.mjs",
     "check:deploy-config": "node scripts/check-deployment-config.mjs",
     "backup:db": "bash scripts/backup-db.sh",
     "restore:db": "bash scripts/restore-db.sh",
-    "rotate:master-key": "npm run rotate:master-key -w apps/api"
+    "rotate:master-key": "npm run rotate:master-key -w api"
   },
   "allowScripts": {
     "prisma@5.22.0": true,

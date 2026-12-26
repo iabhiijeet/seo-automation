@@ -15,7 +15,7 @@
      -u "<wpUsername>:<wpAppPassword>" \
      "https://<site>/wp-json/wp/v2/users/me"
    ```
-4. In the app UI (**Sites → Edit**), enter the new credentials and click **Save → Test connection**; also run `cd apps/api && npm run site:test -- <siteId> [productId]`.
+4. In the app UI (**Sites → Edit**), enter the new credentials and click **Save → Test connection**; also run `cd api && npm run site:test -- <siteId> [productId]`.
 
 **Expected result**
 - `curl` prints `200`; `site:test` prints `ok: true`, with `capabilitiesDetail` showing `read: ok`, `seo: ok`, `imageAlt: ok` (because live `users/me` and media GET succeeded) and `write: unverified` (no write done).
@@ -30,13 +30,13 @@
 
 **Commands / clicks**
 1. Pick a **low-traffic product** with an attached media image (record its product ID and media attachment ID to a private note). Take a DB/file backup beforehand per `docs/RUNBOOK.md` §10.
-2. From `apps/api` with the live WP/WC env vars loaded in the runtime environment:
+2. From `api` with the live WP/WC env vars loaded in the runtime environment:
    ```
-   cd apps/api
+   cd api
    npx tsx scripts/05-test-alt-text.ts <media-id> --confirm
    ```
    *(This is the Prompt #6 script: reads `wp/v2/media/{id}`, writes `alt_text`, verifies, and restores the original. `--confirm` is mandatory.)*
-3. Confirm the media backup file written to `apps/api/scripts/out/media-backup-*.json` exists and the script reports restore PASS.
+3. Confirm the media backup file written to `api/scripts/out/media-backup-*.json` exists and the script reports restore PASS.
 
 **Expected result**
 - Media GET 200, `alt_text` write 200, verification matches, restore PASS. Known side effect: WP may auto-update `description` from alt/title; the app's connector preserves the original description. Public alt may still be stale due to LiteSpeed page cache — treat that as a cache warning, not a write failure.
@@ -64,12 +64,12 @@
 - `--url-col <name|index>` tells the shared CSV planner which column holds the external ID/URL (use when the first column is not `id`/`url`/`slug`/`product_url`). `--links-col <name|index|range>` (repeatable, e.g. `--links-col links` or `--links-col D:`) stores approved link targets as `ItemLinkTarget` rows (`PENDING`) and extra columns in `Item.sourceMeta`; only same-host URLs are kept, duplicates/self-links are dropped, max 50 per item.
 
 **Commands / clicks**
-1. Create the two CSVs in `apps/api/scripts/out/` (gitignored) with 3–5 low-traffic test product IDs.
+1. Create the two CSVs in `api/scripts/out/` (gitignored) with 3–5 low-traffic test product IDs.
 2. Import items, then links (or combine link column into `test-items.csv`):
    ```
-   cd apps/api
-   npm run import:csv -- <siteId> apps/api/scripts/out/test-items.csv --url-col id
-   npm run import:csv -- <siteId> apps/api/scripts/out/test-links.csv --url-col id --links-col links
+   cd api
+   npm run import:csv -- <siteId> api/scripts/out/test-items.csv --url-col id
+   npm run import:csv -- <siteId> api/scripts/out/test-links.csv --url-col id --links-col links
    ```
 3. Resolve links read-only for the imported items (UI: Items → row → Links → Resolve, or `POST /api/items/:id/links/resolve`).
 
@@ -88,7 +88,7 @@
 2. Pick 3 imported low-traffic products: one **food**, one **treat**, one **medicine/pet-medicine** (risky-claim category). Ensure each has an original snapshot (`npm run snapshot:fetch -- --item <itemId>` if needed).
 3. Dry run first, then generate each:
    ```
-   cd apps/api
+   cd api
    npm run ai:generate -- <siteId> <foodProductId> --dry-run
    npm run ai:generate -- <siteId> <foodProductId>
    npm run ai:generate -- <siteId> <treatProductId>
@@ -133,7 +133,7 @@
 ## 6. 10-item fetch batch then 10-item generate batch with cost cap
 
 **Commands / clicks**
-1. Start the worker (`cd apps/api && npm run start:worker`) and confirm `GET /api/queues/status` → `hasActiveWorker: true`.
+1. Start the worker (`cd api && npm run start:worker`) and confirm `GET /api/queues/status` → `hasActiveWorker: true`.
 2. Set a conservative `generateCostCapUsd` via **Settings** admin form (or `PATCH /api/settings` with `X-Requested-With: ssa`).
 3. Create a **FETCH** batch for 10 items (`POST /api/batches` `{ siteId, step: "FETCH", maxItems: 10 }`, or UI Batches → New batch); watch `GET /api/batches/:id` until `COMPLETED`.
 4. Create a **GENERATE** batch for those 10 items with dry run first, then `maxItems: 10` and `costCapUsd` set; watch progress, ETA, per-item results and `projection`.

@@ -90,4 +90,4 @@ Before sending, the URL is validated:
 
 ## Tests
 
-`apps/api/src/__tests__/generic.test.ts` (15 tests): HMAC independently verified, 5xx retry / 4xx no-retry / timeout, imageAlt via webhook, dry-run/no-webhook throw, SSRF rejections (metadata, private http, credentials, DNS→private), import mapping + link targets, export CSV escaping + multi-line + JSON + markPublished, webhook-from-site-config. No real network; all webhook traffic goes to a local fake HTTP server.
+`api/src/__tests__/generic.test.ts` (15 tests): HMAC independently verified, 5xx retry / 4xx no-retry / timeout, imageAlt via webhook, dry-run/no-webhook throw, SSRF rejections (metadata, private http, credentials, DNS→private), import mapping + link targets, export CSV escaping + multi-line + JSON + markPublished, webhook-from-site-config. No real network; all webhook traffic goes to a local fake HTTP server.

@@ -46,7 +46,7 @@ fi
 
 DB_URL="${RESTORE_DATABASE_URL:-${DATABASE_URL:-}}"
 if [[ -z "$DB_URL" ]]; then
-  echo "ERROR: set RESTORE_DATABASE_URL or DATABASE_URL (from apps/api/.env) before restoring." >&2
+  echo "ERROR: set RESTORE_DATABASE_URL or DATABASE_URL (from api/.env) before restoring." >&2
   exit 1
 fi
 DB_NAME="${DB_URL%%\?*}"

@@ -22,7 +22,7 @@ service_completed_successfully.
 worker (same siteseo-api:prod image, `node dist/worker.js`): BullMQ jobs only.
 ```
 
-- `apps/api/Dockerfile` and `apps/web/Dockerfile` are multi-stage builds on `node:20-bookworm-slim`, final stage runs as non-root `appuser` (uid 1001), no `.env` or secrets are copied into any layer (enforced by `npm run check:deploy-config`).
+- `api/Dockerfile` and `web/Dockerfile` are multi-stage builds on `node:20-bookworm-slim`, final stage runs as non-root `appuser` (uid 1001), no `.env` or secrets are copied into any layer (enforced by `npm run check:deploy-config`).
 - Postgres and Redis publish **no host ports**; only Caddy publishes 80 and 443.
 - `COOKIE_SECURE=true` is fixed in compose (HTTPS required); `ALLOW_LIVE_PUBLISH` defaults to `false`.
 - Compose sets `json-file` log rotation (`max-size=10m`, `max-file=3`) on every service.
@@ -180,7 +180,7 @@ To run an extra worker process for higher throughput (each worker owns its own h
 docker compose -f docker-compose.prod.yml run -d --name siteseo-worker-2 worker
 ```
 
-All workers share `QUEUE_PREFIX` (default `ssa`), Postgres and Redis; per-site concurrency and token limits are enforced in Redis Lua regardless of worker count. Check `GET /api/queues/status` (`hasActiveWorker`) and `docker compose ps` for health. For local development outside Docker, run `npm run start:worker -w apps/api` in a dedicated terminal.
+All workers share `QUEUE_PREFIX` (default `ssa`), Postgres and Redis; per-site concurrency and token limits are enforced in Redis Lua regardless of worker count. Check `GET /api/queues/status` (`hasActiveWorker`) and `docker compose ps` for health. For local development outside Docker, run `npm run start:worker -w api` in a dedicated terminal.
 
 ## Pre-go-live checklist
 
@@ -192,7 +192,7 @@ All workers share `QUEUE_PREFIX` (default `ssa`), Postgres and Redis; per-site c
 - [ ] Backups **tested**: one full `--compose` backup + verified restore (or restore into a `_test` database), cron installed, offsite copy verified.
 - [ ] Firewall verified: only 80/443 publicly open (plus SSH from a trusted IP); `docker compose -f docker-compose.prod.yml config` shows no `ports:` on `postgres` or `redis`.
 - [ ] `GET /health` returns `status: ok` with `checks.migrations.ok: true`; `GET /api/queues/status` shows `hasActiveWorker: true`.
-- [ ] LLM provider/model price tier present in `apps/api/src/ai/cost.ts`; hosted LLM key has a spending cap; `LLM_PROVIDER=mock` only for dry runs.
+- [ ] LLM provider/model price tier present in `api/src/ai/cost.ts`; hosted LLM key has a spending cap; `LLM_PROVIDER=mock` only for dry runs.
 - [ ] Log rotation and backup log rotation installed; monitoring/alerting on `docker compose ps` health and disk usage.
 - [ ] Human review of `docs/MANUAL_LIVE_STEPS.md` and `docs/RUNBOOK.md` completed; no bulk live publishing while unattended.
 
@@ -200,5 +200,5 @@ All workers share `QUEUE_PREFIX` (default `ssa`), Postgres and Redis; per-site c
 
 - `docker compose -f docker-compose.prod.yml config --quiet` — PASS (with placeholder environment values supplied in a shell only; no `.env` values read or printed).
 - `docker compose -f docker-compose.prod.yml build` — PASS; `siteseo-api:prod` **615 MB** (api, worker, migrate share this image), `siteseo-web:prod` **377 MB**. No images pushed.
-- `npm run check:deploy-config` and `apps/api/src/__tests__/deployment-config.test.ts` — PASS; guards fail on any `COPY .env`, published Postgres `5432`, or published Redis `6379`.
+- `npm run check:deploy-config` and `api/src/__tests__/deployment-config.test.ts` — PASS; guards fail on any `COPY .env`, published Postgres `5432`, or published Redis `6379`.
 - Offline image checks (`--network=none`): api runtime dependencies (15 modules incl. `bcrypt`, `jsonwebtoken`, `cookie-parser`, `@prisma/client`), `npx prisma --version` (`debian-openssl-3.0.x`), API and worker startup without module errors, non-root `appuser`, Next.js standalone `server.js` + static assets present.

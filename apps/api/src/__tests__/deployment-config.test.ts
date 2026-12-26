@@ -4,17 +4,17 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const ROOT = resolve(__dirname, "../../../..");
+const ROOT = resolve(__dirname, "../../..");
 const GUARD = join(ROOT, "scripts/check-deployment-config.mjs");
 const BACKUP = join(ROOT, "scripts/backup-db.sh");
 const RESTORE = join(ROOT, "scripts/restore-db.sh");
 
 const FIXTURE_FILES = [
   ".dockerignore",
-  "apps/api/.dockerignore",
-  "apps/web/.dockerignore",
-  "apps/api/Dockerfile",
-  "apps/web/Dockerfile",
+  "api/.dockerignore",
+  "web/.dockerignore",
+  "api/Dockerfile",
+  "web/Dockerfile",
   "docker-compose.prod.yml",
   "Caddyfile.prod",
   ".env.production.example",
@@ -43,8 +43,8 @@ describe("production deployment config guard (Prompt #28)", () => {
   it("fails if any Dockerfile copies .env", () => {
     const dir = copyFixture();
     try {
-      const dockerfile = join(dir, "apps/api/Dockerfile");
-      writeFileSync(dockerfile, readFileSync(dockerfile, "utf8") + "\nCOPY apps/api/.env /app/apps/api/.env\n");
+      const dockerfile = join(dir, "api/Dockerfile");
+      writeFileSync(dockerfile, readFileSync(dockerfile, "utf8") + "\nCOPY api/.env /app/api/.env\n");
       const res = runGuard(dir);
       expect(res.status).toBe(1);
       expect(res.stderr).toContain("copies .env");

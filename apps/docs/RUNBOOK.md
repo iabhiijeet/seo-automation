@@ -5,9 +5,9 @@ Operational guide for connecting sites, rotating secrets, importing, running bat
 ## 0. Prerequisites and safety defaults
 
 - Start dependencies: `docker compose up -d` (Postgres `127.0.0.1:5434`, Redis `127.0.0.1:6379`).
-- API: `cd apps/api && cp .env.example .env && npm run db:generate && npx prisma migrate deploy && npm run db:seed && npm run dev` (`:4000`).
-- Worker (separate process for batch jobs): `cd apps/api && npm run start:worker`. Confirm `GET /api/queues/status` reports `hasActiveWorker: true`.
-- Web UI: `cd apps/web && npm run dev`. UI is **read/write via the API only**; no DB, connectors or secrets in `apps/web`.
+- API: `cd api && cp .env.example .env && npm run db:generate && npx prisma migrate deploy && npm run db:seed && npm run dev` (`:4000`).
+- Worker (separate process for batch jobs): `cd api && npm run start:worker`. Confirm `GET /api/queues/status` reports `hasActiveWorker: true`.
+- Web UI: `cd web && npm run dev`. UI is **read/write via the API only**; no DB, connectors or secrets in `web`.
 - Safe defaults: `ALLOW_LIVE_PUBLISH` unset (or `"false"`), `LLM_PROVIDER=mock`, `LIVE_WOO_TEST` and `LLM_LIVE_TEST` unset. The app refuses live writes through any non-fake connector unless `ALLOW_LIVE_PUBLISH=true` is set in the runtime environment only.
 - Always run `npx prisma migrate deploy` after pulling or finishing prompts. API and worker fail fast on pending migrations; `GET /health` returns `503 degraded` with `checks.migrations.status: "pending"`.
 
@@ -16,7 +16,7 @@ Operational guide for connecting sites, rotating secrets, importing, running bat
 1. Generate a fresh **WooCommerce REST API key** (Read/Write) and a separate **WordPress Application Password** (for `wp/v2/users/me` and media alt checks) in the target WP Admin. Keep both out of git.
 2. In the UI: **Sites → Add site** — name, `baseUrl` (https), platform `WOOCOMMERCE`, SEO plugin `RANKMATH`, `rateLimitPerMin`, `concurrency`, and credentials (`consumerKey`, `consumerSecret`, optional `wpUsername` + `wpAppPassword`). Credentials are AES-256-GCM encrypted with `MASTER_KEY` and never returned to the frontend.
 3. Click **Test connection**. Read the evidence-based capability report (`capabilitiesDetail`): `read`/`seo`/`imageAlt` show `ok`/`unverified`/`failed`/`skipped` with detail; `write` stays `unverified` until a real write succeeds. `imageAlt` is `ok` only when live `wp/v2/users/me` and a media GET succeed.
-4. CLI equivalent: `cd apps/api && npm run site:test -- <siteId> [productId]` and `npm run site:counts -- <siteId>`. Authorization headers are redacted in output.
+4. CLI equivalent: `cd api && npm run site:test -- <siteId> [productId]` and `npm run site:counts -- <siteId>`. Authorization headers are redacted in output.
 
 **GENERIC sites** have no API: reads come from imported items, writes go to an HMAC-signed webhook configured via `webhookUrl` + `webhookSecret` (stored as `webhookSecretEnc`). See `docs/GENERIC_CONNECTOR.md`.
 
@@ -31,15 +31,15 @@ Operational guide for connecting sites, rotating secrets, importing, running bat
 
 ### Rotate `MASTER_KEY` (re-encrypt all stored secrets)
 
-`MASTER_KEY` encrypts `Site.encryptedCredentials` and `Site.webhookSecretEnc`. Rotation uses `apps/api/src/services/masterKeyRotation.ts` via `apps/api/scripts/rotate-master-key.ts`, which decrypts with the current key, re-encrypts with the new key, and verifies every row inside a single transaction. **It never prints key material or decrypted values.**
+`MASTER_KEY` encrypts `Site.encryptedCredentials` and `Site.webhookSecretEnc`. Rotation uses `api/src/services/masterKeyRotation.ts` via `api/scripts/rotate-master-key.ts`, which decrypts with the current key, re-encrypts with the new key, and verifies every row inside a single transaction. **It never prints key material or decrypted values.**
 
 1. Take a backup first (section 10).
 2. Generate a new 32-byte key: `node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))'` — store it in your secret manager, never in a file or commit.
 3. Dry run (validates decryption and new ciphertext construction, writes nothing):
    ```
-   cd apps/api && MASTER_KEY=<old> NEW_MASTER_KEY=<new> npm run rotate:master-key -- --dry-run
+   cd api && MASTER_KEY=<old> NEW_MASTER_KEY=<new> npm run rotate:master-key -- --dry-run
    ```
-   *(from repo root: `MASTER_KEY=<old> NEW_MASTER_KEY=<new> npm run rotate:master-key -- --dry-run`)*
+   *(from project root `apps/`: `MASTER_KEY=<old> NEW_MASTER_KEY=<new> npm run rotate:master-key -- --dry-run`)*
 4. Apply:
    ```
    MASTER_KEY=<old> NEW_MASTER_KEY=<new> npm run rotate:master-key
@@ -57,7 +57,7 @@ Operational guide for connecting sites, rotating secrets, importing, running bat
 - Header is on by default; the first column may be `id`, `url`, `slug`, or `product_url`. Use `--url-col` to name the column holding external IDs / URLs explicitly.
 - One or more `--links-col` columns hold internal link URLs/IDs (separated by `|`, `;` or newlines); they are stored as `ItemLinkTarget` rows (`PENDING`) and resolved read-only via `--links` resolution. Extra columns are preserved in `Item.sourceMeta`.
 - Parser supports LF/CRLF, BOM, quoted commas, multi-line quoted cells and missing trailing newline; the header is never imported as a data row. Re-running is idempotent (duplicate rows are skipped).
-- Example: `npm run import:csv -- <siteId> apps/api/scripts/out/test-items.csv --url-col id --links-col links`
+- Example: `npm run import:csv -- <siteId> api/scripts/out/test-items.csv --url-col id --links-col links`
 
 ### Listing (`import:all`)
 
@@ -97,7 +97,7 @@ Between sizes, review a random sample of **published pages** (title/meta/body/al
 
 ## 6. Circuit-breaker stops and cost caps
 
-- Circuit breaker (`apps/api/src/queue/worker.ts`): stops a batch with `STOPPED_BY_GUARD` after `circuitBreakerConsecutive` consecutive failures or failure rate > `circuitBreakerRatePct` once ≥ `circuitBreakerMinSamples` items are processed. Repeated 401/403 or 429-after-retries also pauses **all** queues for that site (`Site.status = ERROR`). Inspect `GET /api/batches/:id` `stopReason` and `GET /api/items?status=FAILED` `lastError` before resuming.
+- Circuit breaker (`api/src/queue/worker.ts`): stops a batch with `STOPPED_BY_GUARD` after `circuitBreakerConsecutive` consecutive failures or failure rate > `circuitBreakerRatePct` once ≥ `circuitBreakerMinSamples` items are processed. Repeated 401/403 or 429-after-retries also pauses **all** queues for that site (`Site.status = ERROR`). Inspect `GET /api/batches/:id` `stopReason` and `GET /api/items?status=FAILED` `lastError` before resuming.
 - Cost caps: `generateCostCapUsd` in `GET/PATCH /api/settings` (admin-only) and per-batch `costCapUsd`. `POST /api/batches` GENERATE dry runs include the statistical `projection` (low/expected/high, assumptions, `mockWarning` when mock, `insufficient_data` with `<5` samples). Up-front cap guard and mid-run spend check keep using the conservative estimator; exceeding the cap marks the batch `STOPPED_BY_GUARD`.
 - Tune `fetchMaxItemsPerBatch`, `generateMaxItemsPerBatch`, `publishMaxItemsPerBatch`, `circuitBreaker*` via `PATCH /api/settings` (admin only). Never raise caps to mask repeated failures.
 
@@ -138,9 +138,9 @@ After the first successful publish batch (and again after each scale step), in G
 ## 11. Verification and safety scripts
 
 ```
-cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test
-cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm run test:load
-cd apps/web && npm test
+cd api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test
+cd api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm run test:load
+cd web && npm test
 npm run secret:scan           # fails on ck_/cs_ + 20+ hex, private keys, JWT-like tokens outside .env*
 npm audit                     # reported in docs/SAFETY_AUDIT.md, no auto-upgrade
 ```

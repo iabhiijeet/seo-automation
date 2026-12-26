@@ -52,7 +52,7 @@ const OK_PROJECTION: Projection = {
     model: "gpt-4o",
     concurrency: 2,
     rateLimitPerMin: 60,
-    priceTable: "apps/api/src/ai/cost.ts",
+    priceTable: "api/src/ai/cost.ts",
   },
   estimate: {
     costUsd: { low: 0.135, expected: 0.18, high: 0.27 },

@@ -38,8 +38,10 @@ Not built yet, and the README will not pretend otherwise:
 
 ## Repository layout
 
+`apps/` is the project root (the Git repository lives one level above it only to hold `.git`). All workspace code, dependencies, Docker/compose files, scripts and docs live under `apps/`.
+
 ```
-apps/api                 Express API and BullMQ worker (all backend dependencies and Prisma)
+api                      Backend: Express API and BullMQ worker (all backend dependencies and Prisma)
   prisma/schema.prisma   Data model
   prisma/migrations/     SQL migrations
   prisma/seed.ts         Idempotent seed: one workspace and one admin user
@@ -53,7 +55,7 @@ apps/api                 Express API and BullMQ worker (all backend dependencies
   src/queue/             Redis client, queues, rate limiter, batches, worker
   src/lib/               Prisma client, AES-256-GCM crypto, auth helpers, SSRF guard
   scripts/               Backend CLI scripts, including master key rotation
-apps/web                 Next.js UI only, talks to the API (all frontend dependencies)
+web                      Frontend: Next.js UI only, talks to the API (all frontend dependencies)
   next.config.js         Dev /api rewrite, production standalone output
   src/app/page.tsx       Root redirect to /dashboard
   src/app/(auth)/login
@@ -74,7 +76,7 @@ Requirements: Node 20+, npm, and Docker (or your own PostgreSQL 15 and Redis 7).
    docker compose up -d
    ```
 
-2. Install dependencies from the repository root (npm workspaces):
+2. Install dependencies from the project root `apps/` (npm workspaces):
 
    ```bash
    npm install
@@ -83,7 +85,7 @@ Requirements: Node 20+, npm, and Docker (or your own PostgreSQL 15 and Redis 7).
 3. Create the API environment file and fill it in:
 
    ```bash
-   cp apps/api/.env.example apps/api/.env
+   cp api/.env.example api/.env
    ```
 
    The values that must be set for a local run:
@@ -98,31 +100,31 @@ Requirements: Node 20+, npm, and Docker (or your own PostgreSQL 15 and Redis 7).
 4. Run the migrations and seed:
 
    ```bash
-   cd apps/api
+   cd api
    npm run db:migrate
    npm run db:seed
    ```
 
-5. Start the API, the web app and, if you want batches to actually process, the worker. From the repository root:
+5. Start the API, the web app and, if you want batches to actually process, the worker. From the project root `apps/`:
 
    ```bash
    npm run dev:api      # API on http://127.0.0.1:4000
    npm run dev:web      # UI on http://127.0.0.1:3000
    ```
 
-   and in `apps/api`:
+   and in `api`:
 
    ```bash
    npm run start:worker
    ```
 
-   The web app calls the API at `/api`, which `apps/web/next.config.js` proxies to `http://127.0.0.1:4000/api`. `apps/web/.env.example` sets `NEXT_PUBLIC_API_URL` for anything that needs the API origin directly.
+   The web app calls the API at `/api`, which `web/next.config.js` proxies to `http://127.0.0.1:4000/api`. `web/.env.example` sets `NEXT_PUBLIC_API_URL` for anything that needs the API origin directly.
 
 6. Check it is alive: `curl http://127.0.0.1:4000/health` returns database connectivity and pending-migration state, and answers 503 when either is unhealthy.
 
 ### Useful scripts
 
-From the repository root:
+From the project root `apps/`:
 
 | Command | What it does |
 | --- | --- |
@@ -133,7 +135,7 @@ From the repository root:
 | `npm run backup:db` / `npm run restore:db` | Database backup and restore |
 | `npm run rotate:master-key` | Re-encrypts stored site credentials with a new master key |
 
-Inside `apps/api`: `test:load` (2,000-item, 2-site load test with fakes), `lint`, `typecheck`, `db:studio`, plus CLI scripts for `site:test`, `import:all`, `import:csv`, `site:counts`, `snapshot:fetch`, `ai:generate` and `ai:batch`.
+Inside `api`: `test:load` (2,000-item, 2-site load test with fakes), `lint`, `typecheck`, `db:studio`, plus CLI scripts for `site:test`, `import:all`, `import:csv`, `site:counts`, `snapshot:fetch`, `ai:generate` and `ai:batch`.
 
 ## Safety model
 

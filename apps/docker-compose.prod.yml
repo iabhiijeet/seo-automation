@@ -3,6 +3,8 @@
 # No host ports are published for Postgres or Redis; only Caddy exposes 80/443.
 # Verification only: `docker compose -f docker-compose.prod.yml config` / `build`.
 
+name: siteseo-prod
+
 x-logging: &default-logging
   driver: json-file
   options:
@@ -70,9 +72,9 @@ services:
   migrate:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: api/Dockerfile
     image: siteseo-api:prod
-    working_dir: /app/apps/api
+    working_dir: /app/api
     command: ["npx", "prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"]
     environment:
       <<: *api-env
@@ -87,9 +89,9 @@ services:
   api:
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: api/Dockerfile
     image: siteseo-api:prod
-    working_dir: /app/apps/api
+    working_dir: /app/api
     command: ["node", "dist/server.js"]
     environment:
       <<: *api-env
@@ -115,9 +117,9 @@ services:
     # Same image as api, different command (BullMQ worker process).
     build:
       context: .
-      dockerfile: apps/api/Dockerfile
+      dockerfile: api/Dockerfile
     image: siteseo-api:prod
-    working_dir: /app/apps/api
+    working_dir: /app/api
     command: ["node", "dist/worker.js"]
     environment:
       <<: *api-env
@@ -142,7 +144,7 @@ services:
   web:
     build:
       context: .
-      dockerfile: apps/web/Dockerfile
+      dockerfile: web/Dockerfile
     image: siteseo-web:prod
     environment:
       NODE_ENV: production

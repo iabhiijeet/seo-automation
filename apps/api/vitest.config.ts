@@ -11,7 +11,7 @@ function isTestDatabaseUrl(value: string | undefined): value is string {
   }
 }
 
-// Vitest/Vite loads apps/api/.env, where DATABASE_URL points at the development
+// Vitest/Vite loads api/.env, where DATABASE_URL points at the development
 // database. Never let that override the dedicated test database. An explicit
 // TEST_DATABASE_URL is still honoured (and validated in globalSetup), and a
 // DATABASE_URL that already names a *_test database is also accepted.

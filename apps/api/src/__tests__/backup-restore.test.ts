@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const ROOT = resolve(__dirname, "../../../..");
+const ROOT = resolve(__dirname, "../../..");
 const BACKUP = join(ROOT, "scripts/backup-db.sh");
 const RESTORE = join(ROOT, "scripts/restore-db.sh");
 

@@ -15,7 +15,7 @@ export interface MigrationCheck {
 export const MIGRATE_DEPLOY_HINT = "Run 'npx prisma migrate deploy' to apply pending migrations.";
 
 function localMigrationsDir(): string {
-  // Works from both apps/api/src/services (tsx) and apps/api/dist/services (compiled).
+  // Works from both api/src/services (tsx) and api/dist/services (compiled).
   return path.resolve(__dirname, "../../prisma/migrations");
 }
 

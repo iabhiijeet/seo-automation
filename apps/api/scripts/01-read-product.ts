@@ -14,7 +14,7 @@ const consumerSecret = process.env.WOOCOMMERCE_CONSUMER_SECRET;
 
 if (!baseUrl || !consumerKey || !consumerSecret) {
   console.error(
-    "Missing required env vars: WOOCOMMERCE_URL, WOOCOMMERCE_CONSUMER_KEY, WOOCOMMERCE_CONSUMER_SECRET. Copy apps/api/.env.example to apps/api/.env and fill it in."
+    "Missing required env vars: WOOCOMMERCE_URL, WOOCOMMERCE_CONSUMER_KEY, WOOCOMMERCE_CONSUMER_SECRET. Copy api/.env.example to api/.env and fill it in."
   );
   process.exit(1);
 }
