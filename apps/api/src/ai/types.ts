@@ -1,4 +1,4 @@
-import type { AiGenerationOutput } from "@siteseo/shared";
+import type { AiGenerationOutput } from "../shared";
 
 export type GenerationStatus = "QUEUED" | "RUNNING" | "NEEDS_REVIEW" | "FAILED";
 

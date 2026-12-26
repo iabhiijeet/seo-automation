@@ -1,4 +1,4 @@
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../shared";
 import {
   AI_PROMPT_VERSION,
   baseSystemPrompt,

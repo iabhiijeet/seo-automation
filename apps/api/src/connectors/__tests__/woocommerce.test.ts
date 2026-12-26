@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../../shared";
 import { WooCommerceConnector } from "../woocommerce";
 import { RankMathSeoAdapter, RANK_MATH_META_KEYS } from "../seo/rank-math";
 import { defaultRegistry } from "../registry";

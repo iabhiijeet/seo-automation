@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { validateGeneration } from "../validators";
-import type { AiGenerationOutput } from "@siteseo/shared";
+import type { AiGenerationOutput } from "../../shared";
 import type { InternalLink, ProductSnapshotData } from "../types";
 
 const baseOutput: AiGenerationOutput = {

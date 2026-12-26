@@ -5,7 +5,7 @@ import { hashPassword } from "../lib/auth";
 import { prisma } from "../lib/db";
 import { FakeConnector } from "../connectors/__tests__/fake-connector.js";
 import { _resetEnvForTest } from "../config/env";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../shared";
 
 async function createAuthenticatedUser() {
   await prisma.user.deleteMany({ where: { email: "importowner@test.com" } });

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { Capabilities, ItemPatch, ItemRef, NormalizedItem } from "@siteseo/shared";
+import type { Capabilities, ItemPatch, ItemRef, NormalizedItem } from "../../shared";
 import { BaseConnector } from "../base";
 import { FakeConnector } from "./fake-connector";
 import { FakeHttpServer } from "./fake-server";

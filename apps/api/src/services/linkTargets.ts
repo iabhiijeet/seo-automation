@@ -2,7 +2,7 @@ import { prisma } from "../lib/db";
 import { defaultRegistry } from "../connectors/registry";
 import { getDecryptedCredentials } from "./siteCredentials";
 import type { ConnectorCredentials } from "../connectors/types";
-import type { ItemRef } from "@siteseo/shared";
+import type { ItemRef } from "../shared";
 import { buildLinkTargets, MAX_LINKS_PER_ITEM } from "../ai/links";
 
 export interface LinkTargetRow {

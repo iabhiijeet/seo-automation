@@ -15,7 +15,7 @@ import {
   wordpressCredentialsSchema,
   shopifyCredentialsSchema,
   genericCredentialsSchema,
-} from "@siteseo/shared";
+} from "../shared";
 
 const siteCreateSchema = z.object({
   name: z.string().min(1, "name is required").max(100, "name must be at most 100 characters"),

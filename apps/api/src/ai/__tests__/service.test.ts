@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "../../lib/db";
 import { GenerationService } from "../service";
 import { MockProvider } from "../../services/llm/providers/mock";
-import type { AiGenerationOutput } from "@siteseo/shared";
+import type { AiGenerationOutput } from "../../shared";
 
 const VALID_OUTPUT: AiGenerationOutput = {
   seoTitle: "Drools Kitten Food",

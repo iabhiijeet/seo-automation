@@ -4,7 +4,7 @@ import { defaultRegistry } from "../connectors/registry";
 import { getDecryptedCredentials } from "./siteCredentials";
 import { writeAuditLog } from "./auditLog";
 import { validateGeneration } from "../ai/validators";
-import { aiGenerationOutputSchema } from "@siteseo/shared";
+import { aiGenerationOutputSchema } from "../shared";
 import type { Connector } from "../connectors/types";
 
 const LIVE_PUBLISH_ENV = "ALLOW_LIVE_PUBLISH";

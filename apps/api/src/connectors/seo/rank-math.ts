@@ -1,4 +1,4 @@
-import type { NormalizedItem, SeoAdapter } from "@siteseo/shared";
+import type { NormalizedItem, SeoAdapter } from "../../shared";
 
 export const RANK_MATH_META_KEYS = {
   title: "rank_math_title",

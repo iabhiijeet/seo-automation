@@ -7,7 +7,7 @@ import { AI_PROMPT_VERSION } from "./templates";
 import { validateGeneration } from "./validators";
 import { estimateCost } from "./cost";
 import { getLinkCandidates } from "../services/linkTargets";
-import type { AiGenerationOutput } from "@siteseo/shared";
+import type { AiGenerationOutput } from "../shared";
 import type { GenerationResult, SiteAIConfig } from "./types";
 
 const PROMPT_VERSION = AI_PROMPT_VERSION;
@@ -78,7 +78,7 @@ export class GenerationService {
     });
     if (!snapshot) throw new Error(`No snapshot found for item ${item.id}`);
 
-    const normalized = snapshot.normalized as unknown as import("@siteseo/shared").NormalizedItem;
+    const normalized = snapshot.normalized as unknown as import("../shared").NormalizedItem;
     const siteConfig = toSiteConfig(site);
 
     // Prefer resolved link targets from #15 when present; otherwise fall back to --links.
@@ -121,7 +121,7 @@ export class GenerationService {
     }
 
     const provider = this.provider;
-    const schema = (await import("@siteseo/shared")).aiGenerationOutputSchema;
+    const schema = (await import("../shared/index.js")).aiGenerationOutputSchema;
 
     const req: LLMRequest = {
       system,

@@ -5,7 +5,7 @@ import { buildLinkTargets } from "../ai/links";
 import { hashPassword } from "../lib/auth";
 import { prisma } from "../lib/db";
 import { FakeConnector } from "../connectors/__tests__/fake-connector.js";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../shared";
 
 const BASE = "https://example.com";
 

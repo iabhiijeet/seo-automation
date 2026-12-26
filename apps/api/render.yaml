@@ -1,0 +1,108 @@
+# Prompt #28.8: Render blueprint for the standalone backend (`apps/api`).
+# Create a Blueprint on Render and set Root Directory to `apps/api`.
+# Postgres and Redis are created as private Render services. The web service
+# (Vercel, `apps/web`) reaches the API through Vercel's /api rewrite, so the
+# API can stay private unless the Vercel rewrite needs a public URL.
+#
+# Secrets marked `sync: false` must be entered in the Render dashboard.
+# Generate MASTER_KEY locally with: openssl rand -base64 32
+
+services:
+  - type: web
+    name: siteseo-api
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    preDeployCommand: npx prisma migrate deploy --schema prisma/schema.prisma
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: ALLOW_LIVE_PUBLISH
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: siteseo-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: siteseo-redis
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: MASTER_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: LLM_PROVIDER
+        value: mock
+      - key: LLM_MODEL
+        value: mock-model
+      - key: LLM_API_KEY
+        sync: false
+
+  - type: worker
+    name: siteseo-worker
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: node dist/worker.js
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: ALLOW_LIVE_PUBLISH
+        value: "false"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: siteseo-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: siteseo-redis
+          property: connectionString
+      - key: JWT_SECRET
+        fromService:
+          type: web
+          name: siteseo-api
+          envVarKey: JWT_SECRET
+      - key: JWT_EXPIRES_IN
+        value: 12h
+      - key: MASTER_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: LLM_PROVIDER
+        value: mock
+      - key: LLM_MODEL
+        value: mock-model
+      - key: LLM_API_KEY
+        sync: false
+
+  - name: siteseo-postgres
+    type: postgres
+    plan: basic-256mb
+    region: oregon
+    databaseName: siteseo
+    user: siteseo
+
+  - name: siteseo-redis
+    type: keyvalue
+    plan: starter
+    region: oregon
+    ipAllowList: []

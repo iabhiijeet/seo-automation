@@ -166,6 +166,35 @@ for (const line of envExample.split(/\r?\n/)) {
   }
 }
 
+// 4. Split deploy (Prompt #28.8): api and web are independent apps.
+const rootPkg = JSON.parse(read("package.json") || "{}");
+if (rootPkg.workspaces) fail("root package.json must not declare npm workspaces (api and web are independent)");
+for (const rel of ["api/package.json", "web/package.json"]) {
+  const pkg = JSON.parse(read(rel) || "{}");
+  for (const field of ["dependencies", "devDependencies"]) {
+    if (pkg[field] && pkg[field]["@siteseo/shared"]) {
+      fail(`${rel} must not depend on @siteseo/shared`);
+    }
+  }
+}
+if (existsSync(join(ROOT, "packages/shared"))) {
+  fail("packages/shared must be removed (shared code lives in api/src/shared and web/src/lib/shared)");
+}
+const vercelConfig = read("web/vercel.json");
+if (vercelConfig && !/"framework"\s*:\s*"nextjs"/.test(vercelConfig)) {
+  fail("web/vercel.json must set framework to nextjs");
+}
+const renderConfig = read("api/render.yaml");
+for (const needle of ["type: web", "type: worker", "Dockerfile", "/health"]) {
+  if (renderConfig && !renderConfig.includes(needle)) {
+    fail(`api/render.yaml must define ${needle}`);
+  }
+}
+const webEnvExample = read("web/.env.example");
+if (webEnvExample && !webEnvExample.includes("API_ORIGIN=")) {
+  fail("web/.env.example must document API_ORIGIN (Vercel /api rewrite target)");
+}
+
 if (errors.length) {
   console.error("Deployment config CHECK FAILED:");
   for (const err of errors) console.error(` - ${err}`);

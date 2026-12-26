@@ -5,7 +5,7 @@ import { hashPassword } from "../lib/auth";
 import { _resetEnvForTest } from "../config/env";
 import { FakeConnector } from "../connectors/__tests__/fake-connector.js";
 import { livePublishAllowed } from "../services/publish";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../shared";
 
 const PRODUCT: NormalizedItem = {
   externalId: "p1",

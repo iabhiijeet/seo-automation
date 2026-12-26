@@ -7,7 +7,7 @@ import {
   wordpressCredentialsSchema,
   shopifyCredentialsSchema,
   genericCredentialsSchema,
-} from "@siteseo/shared";
+} from "../shared";
 
 const CREDENTIAL_FIELDS_BY_PLATFORM: Record<string, string[]> = {
   WOOCOMMERCE: ["consumerKey", "consumerSecret", "wpUsername", "wpAppPassword"],

@@ -9,7 +9,7 @@ import { parseCsv, planCsvRows, mapPlannedCsvRows } from "../services/csv";
 import { getLinkCandidates } from "../services/linkTargets";
 import { FakeConnector } from "../connectors/__tests__/fake-connector";
 import { defaultRegistry } from "../connectors/registry";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../shared";
 
 let seq = 0;
 const CANARY_KEY = "ck_" + "a".repeat(32);

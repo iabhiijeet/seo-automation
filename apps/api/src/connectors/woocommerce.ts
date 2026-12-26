@@ -5,7 +5,7 @@ import type {
   ItemRef,
   NormalizedItem,
   SeoAdapter,
-} from "@siteseo/shared";
+} from "../shared";
 import { BaseConnector } from "./base";
 import type { ConnectorCredentials, ListItemsOptions, SiteConfig } from "./types";
 import {

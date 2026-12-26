@@ -34,7 +34,7 @@ Not built yet, and the README will not pretend otherwise:
 | Web | Next.js 15 App Router, React 19, Tailwind CSS 3, TanStack Query, Radix UI |
 | Validation | zod (API env config and shared schemas) |
 | Tests | Vitest, Supertest, Testing Library |
-| Deploy | Docker Compose, Caddy (automatic HTTPS) |
+| Deploy | Docker Compose + Caddy, or Vercel (web) + Render (api) split deploy |
 
 ## Repository layout
 
@@ -54,6 +54,8 @@ api                      Backend: Express API and BullMQ worker (all backend dep
   src/ai/                prompt building, providers, validators, generation service, cost table
   src/queue/             Redis client, queues, rate limiter, batches, worker
   src/lib/               Prisma client, AES-256-GCM crypto, auth helpers, SSRF guard
+  src/shared/            Types and zod schemas owned by the API
+  render.yaml            Render blueprint (api, worker, Postgres, Redis)
   scripts/               Backend CLI scripts, including master key rotation
 web                      Frontend: Next.js UI only, talks to the API (all frontend dependencies)
   next.config.js         Dev /api rewrite, production standalone output
@@ -61,7 +63,8 @@ web                      Frontend: Next.js UI only, talks to the API (all fronte
   src/app/(auth)/login
   src/app/(protected)/   dashboard, sites, items, review, publishing, failed, batches, settings
   src/middleware.ts      Session gate
-packages/shared          zod schemas and types shared by API and web
+  src/lib/shared/        Types owned by the web app
+  vercel.json            Vercel config (Root Directory = apps/web)
 scripts/                 Repo-wide ops: secret scan, deploy config check, DB backup/restore
 docs/                    architecture, API, data model, deployment, runbook, progress log
 ```
@@ -76,11 +79,13 @@ Requirements: Node 20+, npm, and Docker (or your own PostgreSQL 15 and Redis 7).
    docker compose up -d
    ```
 
-2. Install dependencies from the project root `apps/` (npm workspaces):
+2. Install dependencies for each independent app from `apps/` (there is no npm workspace):
 
    ```bash
-   npm install
+   npm run install:all
    ```
+
+   Or run `npm install` inside `api/` and `web/` separately.
 
 3. Create the API environment file and fill it in:
 

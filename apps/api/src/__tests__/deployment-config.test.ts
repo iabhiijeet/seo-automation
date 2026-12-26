@@ -18,6 +18,12 @@ const FIXTURE_FILES = [
   "docker-compose.prod.yml",
   "Caddyfile.prod",
   ".env.production.example",
+  "package.json",
+  "api/package.json",
+  "web/package.json",
+  "web/vercel.json",
+  "api/render.yaml",
+  "web/.env.example",
 ];
 
 function copyFixture(): string {

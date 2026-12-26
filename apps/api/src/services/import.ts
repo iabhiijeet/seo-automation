@@ -4,7 +4,7 @@ import { defaultRegistry } from "../connectors/registry";
 import type { SiteConfig, ConnectorCredentials } from "../connectors/types";
 import { getDecryptedCredentials } from "./siteCredentials";
 import { upsertLinkTargets } from "./linkTargets";
-import type { ItemRef } from "@siteseo/shared";
+import type { ItemRef } from "../shared";
 
 const _MAX_CSV_ROWS = 500;
 const _MAX_CSV_FILE_SIZE = 2 * 1024 * 1024;

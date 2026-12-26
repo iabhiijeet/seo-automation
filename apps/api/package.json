@@ -29,7 +29,6 @@
   },
   "dependencies": {
     "@prisma/client": "^5.0.0",
-    "@siteseo/shared": "0.0.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^6.9.0",
     "cookie-parser": "^1.4.7",
@@ -66,5 +65,12 @@
   },
   "prisma": {
     "schema": "prisma/schema.prisma"
+  },
+  "allowScripts": {
+    "prisma@5.22.0": true,
+    "@prisma/engines@5.22.0": true,
+    "@prisma/client@5.22.0": true,
+    "bcrypt@6.0.0": true,
+    "esbuild@0.28.2": true
   }
 }

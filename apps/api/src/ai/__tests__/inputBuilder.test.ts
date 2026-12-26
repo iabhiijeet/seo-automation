@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { buildInput } from "../inputBuilder";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../../shared";
 import type { SiteAIConfig } from "../types";
 
 const baseItem: NormalizedItem = {

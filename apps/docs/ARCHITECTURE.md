@@ -10,8 +10,8 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 - `api` — **Backend**: Node, Express, Prisma, PostgreSQL. Owns all backend code, backend dependencies, Prisma schema/migrations/seed and backend CLI scripts. (BUILT — foundation; layout cleaned in Prompt #28.6)
 - `web` — **Frontend**: Next.js App Router UI only. Owns all frontend code and frontend dependencies (including `next.config.js` and `src/middleware.ts`); talks only to the Express API through a typed API client. (BUILT; layout cleaned in Prompt #28.6)
-- `packages/shared` — zod schemas, types and its own devDependencies shared between api and web. (BUILT)
-- `apps/package.json` contains workspace scripts only; no backend/frontend runtime or dev dependencies are declared at the root. Repo-wide ops scripts stay in `apps/scripts/` (secret scan, deploy config guard, DB backup/restore). (Prompt #28.6, re-rooted in #28.7)
+- Each app owns its duplicate of the small shared type set: `api/src/shared/` (types, zod schemas, credential schemas) and `web/src/lib/shared/` (types only). `packages/shared` and npm workspaces were removed in Prompt #28.8 so `api/` and `web/` install and deploy independently (Render and Vercel).
+- `apps/package.json` contains convenience scripts only; no backend/frontend runtime or dev dependencies are declared at the root. Repo-wide ops scripts stay in `apps/scripts/` (secret scan, deploy config guard, DB backup/restore). (Prompt #28.6, re-rooted in #28.7, workspaces removed in #28.8)
 - `api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, `04-test-seo-write.ts`, and `05-test-alt-text.ts`. (BUILT)
 
 ## Components (backend)
@@ -39,7 +39,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/itemSelection.ts` — SQL `NOT EXISTS`/`EXISTS` item selection before `ORDER BY`/`LIMIT` for `scripts/snapshot-fetch.ts` and `scripts/ai-batch.ts`. (Prompt #24.6 fixes)
 - `src/services/migrations.ts` — pending Prisma migration check (local `api/prisma/migrations` vs `_prisma_migrations`) used at API/worker startup and by `/health`. (Prompt #24.6 fixes)
 - `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class (evidence-based `getCapabilityDetails()`), ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); `GENERIC` registered to `GenericConnector` (Prompt #17: HMAC webhook writes, CSV/JSON import, export, SSRF guard). WordPress/Shopify remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter, #17 Generic connector)
-- `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
+- `api/src/shared/` — Types and zod schemas including credential schemas per platform, owned by the API. The web app keeps its own type copy in `web/src/lib/shared/`. (BUILT — Prompt #9 and #11; split in #28.8)
 - `prisma/schema.prisma` (in `api`) — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
 ## Queue and batch processing (Prompt #23)
@@ -68,14 +68,14 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
 - `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` (`test:ssa:<pid>:<ts>`) per run, and refuses to run when `REDIS_URL` is not logical DB 15 and the prefix does not start with `test:` — tests never touch development queue data.
-- Lint: ESLint 10 flat configs in `api`, `web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended), each declaring its own lint devDependencies; `npm run lint --workspaces` fails on errors (no `|| true`).
+- Lint: ESLint 10 flat configs in `api` and `web` (Next.js + react-hooks rules), each declaring its own lint devDependencies; `npm run lint` from `apps/` runs both apps and fails on errors (no `|| true`).
 - `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Latest totals: 33 API test files, 358 passed, 2 skipped (360 total); 12 web test files, 67 passed (67 total).
 
 ## Frontend routing and auth gate (Prompt #28.6)
 
 - `web/src/app/page.tsx` redirects `/` to `/dashboard` (307) so the root URL is never a 404.
 - `web/src/middleware.ts` lives inside `src/` (next to `src/app`), which Next.js requires for middleware to be compiled; the previous root-level `web/middleware.ts` was ignored (`middleware-manifest.json` was empty). It redirects unauthenticated requests for protected paths to `/login` and lets `/login`, `/api`, `_next`, static assets and `/favicon.ico` through. The API remains the session gatekeeper.
-- `web/next.config.js` is the single Next.js config (stale `next.config.ts` and root `next.config.js` removed): dev rewrites `/api/*` to `http://127.0.0.1:4000/api/*`, production uses Caddy, and `output: "standalone"` with `outputFileTracingRoot` at the project root `apps/`.
+- `web/next.config.js` is the single Next.js config: dev rewrites `/api/*` to `http://127.0.0.1:4000/api/*`; production uses Caddy on Docker Compose, or rewrites `/api/*` to `API_ORIGIN` on Vercel (same-origin, so the host-only session cookie and `cors({ origin: false })` stay unchanged); `output: "standalone"` with `outputFileTracingRoot` at `web/`.
 
 ## Components (planned)
 

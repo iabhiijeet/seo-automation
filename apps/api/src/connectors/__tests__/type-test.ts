@@ -1,4 +1,4 @@
-import type { ItemPatch } from "@siteseo/shared";
+import type { ItemPatch } from "../../shared";
 
 // Valid patches - only WritableField keys
 const _valid1: ItemPatch = { descriptionHtml: "<p>hello</p>" };

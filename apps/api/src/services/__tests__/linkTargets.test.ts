@@ -4,7 +4,7 @@ import { defaultRegistry } from "../../connectors/registry";
 import { FakeConnector } from "../../connectors/__tests__/fake-connector";
 import type { SiteConfig } from "../../connectors/types";
 import { upsertLinkTargets, resolveLinkTargets, getLinkCandidates } from "../linkTargets";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../../shared";
 
 const BASE_URL = "https://shop.test";
 

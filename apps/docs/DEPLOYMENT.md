@@ -196,6 +196,15 @@ All workers share `QUEUE_PREFIX` (default `ssa`), Postgres and Redis; per-site c
 - [ ] Log rotation and backup log rotation installed; monitoring/alerting on `docker compose ps` health and disk usage.
 - [ ] Human review of `docs/MANUAL_LIVE_STEPS.md` and `docs/RUNBOOK.md` completed; no bulk live publishing while unattended.
 
+## Split deploy: Vercel (web) + Render (api)
+
+`api/` and `web/` are independent apps: no npm workspace and no `packages/shared` (Prompt #28.8). Shared types/schemas are copied into `api/src/shared/` and `web/src/lib/shared/`.
+
+1. **Render (backend)**: create a Blueprint from `api/render.yaml` with Root Directory `apps/api`. It creates `siteseo-api` (`/health` check, `npx prisma migrate deploy` before deploy), `siteseo-worker` (`node dist/worker.js`), Postgres and a private Key Value (Redis) instance. In the Render dashboard set the `sync: false` values: `MASTER_KEY` (`openssl rand -base64 32`), `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `LLM_API_KEY` (if a real LLM is used). Copy the public API URL, for example `https://siteseo-api.onrender.com`.
+2. **Vercel (frontend)**: import the repository with Root Directory `apps/web`. Vercel reads `web/vercel.json` and uses `web/package-lock.json`. Add the environment variable `API_ORIGIN` = the Render API URL. Deploy.
+3. **How requests flow**: the browser calls `https://<vercel-host>/api/*`. Vercel rewrites that path to `$API_ORIGIN/api/*` on the server. The browser never calls the Render host directly, so the host-only `ssa_session` cookie and `cors({ origin: false })` work unchanged. Do not set `NEXT_PUBLIC_API_URL` to the Render host in production; it would make cross-site requests that the host-only cookie and CORS settings reject.
+4. **Local Compose is unchanged**: Caddy still proxies `/api` to the `api` container, and `web` uses the Docker image built from `apps/web`.
+
 ## Verification performed (no network deployment)
 
 - `docker compose -f docker-compose.prod.yml config --quiet` — PASS (with placeholder environment values supplied in a shell only; no `.env` values read or printed).

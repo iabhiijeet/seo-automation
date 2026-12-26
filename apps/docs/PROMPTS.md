@@ -41,6 +41,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #28 | Deployment | DONE | [28-deployment.md](prompts/28-deployment.md) |
 | #28.6 | Start servers, root route and workspace layout | DONE | [28.6-folder-structure-and-root-route.md](prompts/28.6-folder-structure-and-root-route.md) |
 | #28.7 | `apps/` as project root (`api` backend, `web` frontend) | DONE | [28.7-apps-as-project-root.md](prompts/28.7-apps-as-project-root.md) |
+| #28.8 | Remove `packages/shared` and configure Vercel + Render split deploy | DONE | [28.8-split-deploy-remove-shared.md](prompts/28.8-split-deploy-remove-shared.md) |
 | #29 | More platforms | TODO | — |
 | #30 | More platforms | TODO | — |
 | #31 | More platforms | TODO | — |

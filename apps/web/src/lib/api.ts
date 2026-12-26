@@ -1,4 +1,4 @@
-import type { Capabilities } from "@siteseo/shared";
+import type { Capabilities } from "@/lib/shared";
 
 export class ApiError extends Error {
   readonly status: number;

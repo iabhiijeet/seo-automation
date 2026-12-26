@@ -5,7 +5,7 @@ import type {
   ItemPatch,
   ItemRef,
   NormalizedItem,
-} from "@siteseo/shared";
+} from "../shared";
 import type {
   CapabilityDetail,
   CapabilityStatus,

@@ -1,4 +1,4 @@
-import type { AiGenerationOutput } from "@siteseo/shared";
+import type { AiGenerationOutput } from "../shared";
 import type { InternalLink, ProductSnapshotData } from "./types";
 
 const ALLOWED_TAGS = new Set([

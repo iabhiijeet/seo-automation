@@ -1,11 +1,13 @@
-# Prompt #28: app-level .dockerignore (root .dockerignore also applies when context is repo root).
+# Prompt #28.8: independent build context for apps/api.
+.git
+.gitignore
 .env
 .env.*
 node_modules
+dist
 .next
+coverage
 scripts/out
 docs/
-dist/
-coverage/
 *.tsbuildinfo
 *.log

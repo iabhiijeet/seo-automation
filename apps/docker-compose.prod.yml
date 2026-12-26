@@ -71,10 +71,10 @@ services:
 
   migrate:
     build:
-      context: .
-      dockerfile: api/Dockerfile
+      context: ./api
+      dockerfile: Dockerfile
     image: siteseo-api:prod
-    working_dir: /app/api
+    working_dir: /app
     command: ["npx", "prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"]
     environment:
       <<: *api-env
@@ -88,10 +88,10 @@ services:
 
   api:
     build:
-      context: .
-      dockerfile: api/Dockerfile
+      context: ./api
+      dockerfile: Dockerfile
     image: siteseo-api:prod
-    working_dir: /app/api
+    working_dir: /app
     command: ["node", "dist/server.js"]
     environment:
       <<: *api-env
@@ -116,10 +116,10 @@ services:
   worker:
     # Same image as api, different command (BullMQ worker process).
     build:
-      context: .
-      dockerfile: api/Dockerfile
+      context: ./api
+      dockerfile: Dockerfile
     image: siteseo-api:prod
-    working_dir: /app/api
+    working_dir: /app
     command: ["node", "dist/worker.js"]
     environment:
       <<: *api-env
@@ -143,8 +143,8 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: web/Dockerfile
+      context: ./web
+      dockerfile: Dockerfile
     image: siteseo-web:prod
     environment:
       NODE_ENV: production

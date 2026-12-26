@@ -6,7 +6,7 @@ import { getRedis, closeRedis } from "../queue/redis";
 import { getQueue, closeQueues } from "../queue/queues";
 import { startWorkers } from "../queue/worker";
 import { setCredentials } from "../services/siteCredentials";
-import type { NormalizedItem } from "@siteseo/shared";
+import type { NormalizedItem } from "../shared";
 
 const ITEMS_PER_SITE = 1000;
 const SITE_COUNT = 2;
