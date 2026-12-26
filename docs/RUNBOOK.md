@@ -31,7 +31,7 @@ Operational guide for connecting sites, rotating secrets, importing, running bat
 
 ### Rotate `MASTER_KEY` (re-encrypt all stored secrets)
 
-`MASTER_KEY` encrypts `Site.encryptedCredentials` and `Site.webhookSecretEnc`. Rotation uses `apps/api/src/services/masterKeyRotation.ts` via `scripts/rotate-master-key.ts`, which decrypts with the current key, re-encrypts with the new key, and verifies every row inside a single transaction. **It never prints key material or decrypted values.**
+`MASTER_KEY` encrypts `Site.encryptedCredentials` and `Site.webhookSecretEnc`. Rotation uses `apps/api/src/services/masterKeyRotation.ts` via `apps/api/scripts/rotate-master-key.ts`, which decrypts with the current key, re-encrypts with the new key, and verifies every row inside a single transaction. **It never prints key material or decrypted values.**
 
 1. Take a backup first (section 10).
 2. Generate a new 32-byte key: `node -e 'console.log(require("crypto").randomBytes(32).toString("base64"))'` — store it in your secret manager, never in a file or commit.

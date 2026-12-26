@@ -39,6 +39,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #27 | Hardening — RUNBOOK, manual live steps, master key rotation | DONE | [27-runbook-and-manual-live-steps.md](prompts/27-runbook-and-manual-live-steps.md) |
 | #27.5 | Fix test timeout flake | DONE | [27.5-fix-test-timeout-flake.md](prompts/27.5-fix-test-timeout-flake.md) |
 | #28 | Deployment | DONE | [28-deployment.md](prompts/28-deployment.md) |
+| #28.6 | Start servers, root route and workspace layout | DONE | [28.6-folder-structure-and-root-route.md](prompts/28.6-folder-structure-and-root-route.md) |
 | #29 | More platforms | TODO | — |
 | #30 | More platforms | TODO | — |
 | #31 | More platforms | TODO | — |

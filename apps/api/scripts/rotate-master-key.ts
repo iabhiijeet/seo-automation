@@ -1,6 +1,6 @@
-import { normalizeMasterKey } from "../apps/api/src/lib/crypto";
-import { rotateMasterKey } from "../apps/api/src/services/masterKeyRotation";
-import { closeRedis } from "../apps/api/src/queue/redis";
+import { normalizeMasterKey } from "../src/lib/crypto";
+import { rotateMasterKey } from "../src/services/masterKeyRotation";
+import { closeRedis } from "../src/queue/redis";
 
 /**
  * Usage (keys come from environment variables only, never CLI args or logs):

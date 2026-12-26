@@ -2,18 +2,26 @@
 
 ## Current state
 
-Prompts **#0–#28 are DONE** on `master`: TASK 0 read-only live check (2026-12-23), #24.6 fixes, #25 cost/time estimates and projections, #26 hardening (E2E smoke, load test, security suite, backups, secret scan), #27 operational docs + master key rotation, #27.5 test timeout flake fix, and #28 production deployment (Dockerfiles, compose/Caddy, env template, deployment docs, config guards, local config/build verification only). Backend (crypto, auth, connectors, sites, import/snapshots, one shared CSV parser, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs, estimates/projections), the full UI (#18–#22 + #25 dashboard card + #24 bulk/settings), BullMQ queue/batch layer (#23), housekeeping (#24.5/#24.6), hardening (#26), operator docs/rotation (#27) and deployment (#28) are implemented.
+Prompts **#0–#28 and #28.6 are DONE** on `master`: TASK 0 read-only live check (2026-12-23), #24.6 fixes, #25 cost/time estimates and projections, #26 hardening (E2E smoke, load test, security suite, backups, secret scan), #27 operational docs + master key rotation, #27.5 test timeout flake fix, #28 production deployment (Dockerfiles, compose/Caddy, env template, deployment docs, config guards, local config/build verification only), and #28.6 local server startup, root-route/middleware fix and workspace layout cleanup. Backend (crypto, auth, connectors, sites, import/snapshots, shared CSV parser, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs, estimates/projections), the full UI (#18–#22 + #25 dashboard card + #24 bulk/settings), BullMQ queue/batch layer (#23), housekeeping (#24.5/#24.6), hardening (#26), operator docs/rotation (#27) and deployment (#28) are implemented.
 
-> **Database migrations:** after pulling or finishing prompts, run `npx prisma migrate deploy` (from `apps/api` or repo root) before starting the API, worker, or dev scripts. The API and worker log a clear startup error when migrations are pending, and `GET /health` reports `503 degraded` with `checks.migrations.status: "pending"`. In production the one-shot `migrate` compose service runs it automatically before api/worker start.
+> **Database migrations (Prompt #28.6 layout):** Prisma schema, migrations and seed live in `apps/api/prisma/`. After pulling or finishing prompts, run `cd apps/api && npx prisma migrate deploy` before starting the API, worker, or dev scripts. The API and worker log a clear startup error when migrations are pending, and `GET /health` reports `503 degraded` with `checks.migrations.status: "pending"`. In production the one-shot `migrate` compose service runs `npx prisma migrate deploy --schema prisma/schema.prisma` from `/app/apps/api` before api/worker start.
 
 > **Operator docs:** `docs/DEPLOYMENT.md` (production stack), `docs/RUNBOOK.md` (operations) and `docs/MANUAL_LIVE_STEPS.md` (ordered human-only live checklist), linked from `CLAUDE.md` and this file.
+
+### Prompt #28.6 results (servers, root route and workspace layout)
+
+- **All local servers running:** Docker `siteseo-postgres` (`127.0.0.1:5434`) + `siteseo-redis` (`127.0.0.1:6379`), Express API (`npm run dev:api`, `:4000`, `/health` → `status: ok`), BullMQ worker (`npm run start:worker -w apps/api`, 3 heartbeat keys) and Next.js (`npm run dev:web`, `:3000`). Removed one stale rolled-back duplicate row for `20261218175600_site_unique_baseurl` from `_prisma_migrations` in the dev DB (the migration itself was applied) so `/health` is `200 ok`.
+- **Root route & middleware:** added `apps/web/src/app/page.tsx` (redirect `/` → `/dashboard`). Moved `apps/web/middleware.ts` into `apps/web/src/middleware.ts` and updated `src/middleware.test.ts`: Next.js only compiles middleware inside `src/` when `src/app` is used (previously `middleware-manifest.json` was empty and `/dashboard` rendered unauthenticated). `/` and `/dashboard` without `ssa_session` now 307 → `/login`; with a session `/` 307 → `/dashboard`. Removed stale `apps/web/next.config.ts`, root `next.config.js` and root `eslint.config.js`; `apps/web/next.config.js` is the single Next.js config.
+- **Workspace ownership:** moved `prisma/schema.prisma` + `prisma/migrations/` and `scripts/rotate-master-key.ts` into `apps/api/`, updated imports, `apps/api/package.json` (`"prisma": { "schema": "prisma/schema.prisma" }`, `rotate:master-key` script), `src/services/migrations.ts`, `src/test/globalSetup.ts` and `src/__tests__/master-key-rotation.test.ts`. Moved all backend packages (incl. prisma, express, bcrypt, jsonwebtoken, cookie-parser, cors, helmet, pino, @types/*, eslint + lint config deps) from root into `apps/api/package.json`, all frontend packages (incl. @next/eslint-plugin-next, eslint-plugin-react-hooks, eslint + lint config deps) into `apps/web/package.json`, and shared dev deps into `packages/shared/package.json`; root `package.json` has workspace scripts + `allowScripts` only. `npm install` refreshed `package-lock.json` (30 duplicate root packages removed).
+- **Docker & docs:** `apps/api/Dockerfile` copies `apps/api/prisma/` and mounts it at `/app/apps/api/prisma`; `apps/web/Dockerfile` no longer copies Prisma files; `docker-compose.prod.yml` `migrate` runs `npx prisma migrate deploy --schema prisma/schema.prisma` from `/app/apps/api`. Updated README.md, `.env.production.example`, docs/ARCHITECTURE.md, docs/CHANGELOG.md, docs/DECISIONS.md (rows 71–73), docs/HANDOFF.md, docs/PROGRESS.md, docs/PROMPTS.md, docs/RUNBOOK.md and docs/prompts/28.6-folder-structure-and-root-route.md.
+- **Verification:** `npm run typecheck --workspaces && npm run lint --workspaces && npm run build -w apps/web`, `npm run secret:scan`, `npm run check:deploy-config`, `docker compose -f docker-compose.prod.yml config --quiet` and `docker compose -f docker-compose.prod.yml build` PASS. 3 consecutive identical full suites: **API 358 passed | 2 skipped (360), 33 test files; web 67 passed (67), 12 test files**. No live deployment or image push.
 
 ### Prompt #28 results (deployment)
 
 - **Dockerfiles & build context:** `apps/api/Dockerfile` (multi-stage, non-root `appuser`, `node:20-bookworm-slim`, Prisma client + CLI/engines for migrations, `node dist/server.js`; worker uses the same `siteseo-api:prod` image with `node dist/worker.js`), `apps/web/Dockerfile` (Next.js `output: "standalone"`, `outputFileTracingRoot` at repo root, non-root `appuser`, static assets copied into standalone). `.dockerignore` at root plus `apps/api/` and `apps/web/` exclude `.env`, `node_modules`, `.next`, `scripts/out`, `docs/`. `apps/web/next.config.js` disables the dev `/api` rewrite in production so Caddy handles `/api`.
-- **`docker-compose.prod.yml` + `Caddyfile.prod`:** postgres and redis internal only (no `ports:`, env-provided passwords, `REDISCLI_AUTH` health check); one-shot `migrate` (`npx prisma migrate deploy`, `restart: "no"`); `api` and `worker` wait for `migrate: service_completed_successfully`; `web` and `caddy` (`{$DOMAIN}` automatic HTTPS, same-origin `/api` proxy, ports 80/443 only); health checks on all long-running services, `unless-stopped` restart policies, named volumes (`postgres_data`, `redis_data`, `caddy_data`, `caddy_config`), `json-file` log rotation (`10m` × 3), `COOKIE_SECURE=true`, `ALLOW_LIVE_PUBLISH=false` by default.
+- **`docker-compose.prod.yml` + `Caddyfile.prod`:** postgres and redis internal only (no `ports:`, env-provided passwords, `REDISCLI_AUTH` health check); one-shot `migrate` (`npx prisma migrate deploy --schema prisma/schema.prisma`, `restart: "no"`); `api` and `worker` wait for `migrate: service_completed_successfully`; `web` and `caddy` (`{$DOMAIN}` automatic HTTPS, same-origin `/api` proxy, ports 80/443 only); health checks on all long-running services, `unless-stopped` restart policies, named volumes (`postgres_data`, `redis_data`, `caddy_data`, `caddy_config`), `json-file` log rotation (`10m` × 3), `COOKIE_SECURE=true`, `ALLOW_LIVE_PUBLISH=false` by default.
 - **Env & docs:** `.env.production.example` documents every variable with no secret values, `openssl` generation commands for `JWT_SECRET`/`MASTER_KEY`/passwords, and `DATABASE_URL`/`DOMAIN`/LLM settings. `docs/DEPLOYMENT.md` covers server sizing, firewall (80/443 only), scheduled backups with `scripts/backup-db.sh --compose --i-know-this-is-production`, log rotation, update procedure, rollback, running the worker separately and a pre-go-live checklist.
-- **Guards & fixes:** `scripts/check-deployment-config.mjs` (`npm run check:deploy-config`) + 5 tests in `apps/api/src/__tests__/deployment-config.test.ts` fail on Dockerfile `.env` copies, missing `.dockerignore` exclusions, or published Postgres/Redis ports; prove each violation fires on fixture copies. `scripts/backup-db.sh` / `restore-db.sh` gained `--compose` mode (explicit production flag required). Fixed `apps/api/tsconfig.json` `noEmit: false` (production `dist/` output) and declared `bcrypt`, `cookie-parser`, `jsonwebtoken` in `apps/api` dependencies so `npm ci --omit=dev` installs all runtime modules. DECISIONS rows 66–70.
+- **Guards & fixes:** `scripts/check-deployment-config.mjs` (`npm run check:deploy-config`) + 5 tests in `apps/api/src/__tests__/deployment-config.test.ts` fail on Dockerfile `.env` copies, missing `.dockerignore` exclusions, or published Postgres/Redis ports; prove each violation fires on fixture copies. `scripts/backup-db.sh` / `restore-db.sh` gained `--compose` mode (explicit production flag required). `apps/api/tsconfig.json` `noEmit: false` (production `dist/` output) and `bcrypt`, `cookie-parser`, `jsonwebtoken` declared in `apps/api` dependencies so `npm ci --omit=dev` installs all runtime modules. DECISIONS rows 66–70.
 - **Verification (no deployment, no image push):** `docker compose -f docker-compose.prod.yml config --quiet` PASS; `docker compose -f docker-compose.prod.yml build` PASS — `siteseo-api:prod` **615 MB**, `siteseo-web:prod` **377 MB**; offline `--network=none` checks confirmed 15 API runtime modules, `npx prisma --version` (`debian-openssl-3.0.x`), API/worker startup without module errors, non-root `appuser` and Next.js standalone server/static files. Full API+web suites 3 consecutive identical runs, typecheck/lint/next build/secret-scan/load test green (see `docs/BATCH_REPORT.md`).
 
 ### Prompt #27.5 results (test timeout flake fix)
@@ -23,7 +31,7 @@ Prompts **#0–#28 are DONE** on `master`: TASK 0 read-only live check (2026-12-
 
 ### Prompt #27 results (RUNBOOK, manual live steps, master key rotation)
 
-- `docs/RUNBOOK.md`, `docs/MANUAL_LIVE_STEPS.md` and `scripts/rotate-master-key.ts` + `apps/api/src/services/masterKeyRotation.ts` + key-parameterised `apps/api/src/lib/crypto.ts`: atomic re-encryption of all `Site.encryptedCredentials` and `Site.webhookSecretEnc` with SHA-256 plaintext read-back verification; `--dry-run`; keys from env only, never printed; 4 tests.
+- `docs/RUNBOOK.md`, `docs/MANUAL_LIVE_STEPS.md` and `apps/api/scripts/rotate-master-key.ts` + `apps/api/src/services/masterKeyRotation.ts` + key-parameterised `apps/api/src/lib/crypto.ts`: atomic re-encryption of all `Site.encryptedCredentials` and `Site.webhookSecretEnc` with SHA-256 plaintext read-back verification; `--dry-run`; keys from env only, never printed; 4 tests.
 
 ### Prompt #26 results (hardening)
 
@@ -41,8 +49,10 @@ Prompts **#0–#28 are DONE** on `master`: TASK 0 read-only live check (2026-12-
 
 - Single `csv-parse/sync` parser/planner (`src/services/csv.ts`), `NOT EXISTS`/`EXISTS` before `LIMIT` (`src/services/itemSelection.ts`), startup + `/health` pending-migration check (`src/services/migrations.ts`), evidence-based `BaseConnector.getCapabilityDetails()`.
 
-### Backend (apps/api)
+### Backend (`apps/api`)
 
+- `prisma/schema.prisma`, `prisma/migrations/`, `prisma/seed.ts` — data model + SQL migrations + idempotent seed.
+- `package.json` — all backend runtime and dev dependencies (Prisma, Express 4, BullMQ, ioredis, zod 3, crypto/auth, ESLint config deps, Vitest/Supertest), `rotate:master-key` and CLI scripts.
 - `src/app.ts` — Express: helmet, CORS off, pino-http redacted logging, 1MB JSON body, request-id, cookie-parser, CSRF, deny-by-default auth, routes, 404 + error handler.
 - `src/server.ts`, `src/worker.ts` — HTTP and BullMQ worker entrypoints with fail-fast env validation and pending-migration check.
 - `src/config/env.ts` — zod env validation; `loadEnv(source?)` for tests.
@@ -51,18 +61,21 @@ Prompts **#0–#28 are DONE** on `master`: TASK 0 read-only live check (2026-12-
 - `src/services/` — siteCredentials, import, snapshot, auditLog, csv, itemSelection, migrations, estimates, publish, masterKeyRotation, llm/, linkTargets.
 - `src/ai/` — generation with inputHash idempotency, validators, cost table (`cost.ts`), input builder.
 - `src/connectors/` — interface, BaseConnector, registry (`WOOCOMMERCE`, `GENERIC`), WooCommerce + Rank Math, Generic (HMAC webhook + SSRF guard), FakeConnector.
-- `prisma/schema.prisma` — full data model incl. Batch/BatchItem/Settings; CLI scripts in `apps/api/scripts/`.
+- `scripts/` — backend CLI scripts incl. `rotate-master-key.ts`.
 
-### Frontend (apps/web) — UI only
+### Frontend (`apps/web`) — UI only
 
-- `(protected)/layout.tsx` — sidebar, header, site switcher, SystemBanner.
+- `next.config.js` — dev `/api` rewrite, production standalone output; `src/middleware.ts` — session gate.
+- `src/app/page.tsx` — root redirect to `/dashboard`.
+- `src/app/(protected)/layout.tsx` — sidebar, header, site switcher, SystemBanner.
 - Pages: dashboard, sites, items, review, review/[itemId], publishing, failed, batches, batches/[id], settings.
 - `src/lib/api.ts` typed client; pure logic in `src/lib/{sites-form,items-utils,sanitize,batches-utils,settings-form,projection-utils}.ts`.
+- `package.json` — all frontend runtime and dev dependencies (Next.js, React, Radix, TanStack Query, ESLint/Next rules, Vitest/Testing Library).
 
 ## Testing (deterministic)
 
 - Dedicated `siteseo_test` database; resolved DB name must end in `_test`.
-- `globalSetup` applies migrations; `setupEnv.ts` sets test env in one place; `setupCleanup.ts` truncates tables and deletes only this run's Redis keys (`test:ssa:<pid>:<ts>` prefix, DB 15) after every test and closes all handles in `afterAll`.
+- `globalSetup` applies migrations from `apps/api/prisma/schema.prisma`; `setupEnv.ts` sets test env in one place; `setupCleanup.ts` truncates tables and deletes only this run's Redis keys (`test:ssa:<pid>:<ts>` prefix, DB 15) after every test and closes all handles in `afterAll`.
 - Queue tests refuse to run unless `REDIS_URL` logical DB is 15 or `QUEUE_PREFIX` starts with `test:`. FakeConnector + Mock provider only.
 - Default run: `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm test`
 - Load test (separate, NOT in `npm test`): `cd apps/api && TEST_DATABASE_URL=postgresql://siteseo:siteseo@localhost:5434/siteseo_test npm run test:load`
@@ -72,7 +85,7 @@ Prompts **#0–#28 are DONE** on `master`: TASK 0 read-only live check (2026-12-
 
 ## Last completed task
 
-Prompt #28 — production deployment stack (`apps/api/Dockerfile`, `apps/web/Dockerfile`, `.dockerignore` files, `docker-compose.prod.yml`, `Caddyfile.prod`, `.env.production.example`, `docs/DEPLOYMENT.md`, `scripts/check-deployment-config.mjs`, 5 guard tests, `--compose` backup/restore mode, `tsconfig`/runtime-dep fixes). Verified with `docker compose config`, `docker compose build`, offline image checks and full 3× API+web test runs. **No live deployment, no network deployment, no image push.** Stopped and waiting for the next message.
+Prompt #28.6 — started all local servers, fixed `GET /` 404 and root-level middleware, moved Prisma/migrations/rotation script and all backend/frontend packages into their owning workspaces, removed stale root configs, updated Dockerfiles/compose/docs. Verified with `docker compose build`, config guard, secret scan, typecheck/lint/next build and 3× identical API+web suites. All servers are running locally; no live deployment or image push.
 
 ## Next prompt
 
@@ -83,7 +96,7 @@ Prompt #28 — production deployment stack (`apps/api/Dockerfile`, `apps/web/Doc
 - Never write to a live website and never call a real LLM in tests or verification. Do not set `LIVE_WOO_TEST`, `LLM_LIVE_TEST`, or `ALLOW_LIVE_PUBLISH` in committed files or the test env.
 - Use `FakeConnector` and Mock provider only. Tests isolate Redis by logical DB + unique `test:` prefix; no secrets in files/logs/commits; never print or read `.env` values.
 - `apps/web` is UI only; business logic lives in `apps/api`. New API routes call services.
-- DONE = typecheck, lint, `next build`, and FULL api+web suites pass 3 runs in a row with identical totals. Never delete/skip/weaken tests. No dev server or worker left running.
+- DONE = typecheck, lint, `next build`, and FULL api+web suites pass 3 runs in a row with identical totals. Never delete/skip/weaken tests. No dev server or worker left running (except when the user explicitly asks to start them, as in #28.6).
 - Stay on current branch (`master`). No new branches, merges or push. No real network deployment or image push.
 
 ## First live publish checklist (manual, by you)
@@ -99,7 +112,7 @@ Do not enable live writes until you have reviewed this. The app refuses to write
 7. Fix: `POST /api/items/:id/rollback` restores original values and verifies. Double rollback is a no-op.
 8. Set `ALLOW_LIVE_PUBLISH` back to false.
 
-**Bulk publish checklist:** start the worker (`npm run start:worker`, or `docker compose -f docker-compose.prod.yml up -d worker`), check `GET /api/queues/status` shows `hasActiveWorker: true`, then `POST /api/batches` with `step: PUBLISH` and a small `maxItems`. Watch `GET /api/batches/:id`; pause/resume/cancel if needed. Conflicts appear as SKIPPED with a diff reason — the batch never forces.
+**Bulk publish checklist:** start the worker (`npm run start:worker -w apps/api`, or `docker compose -f docker-compose.prod.yml up -d worker`), check `GET /api/queues/status` shows `hasActiveWorker: true`, then `POST /api/batches` with `step: PUBLISH` and a small `maxItems`. Watch `GET /api/batches/:id`; pause/resume/cancel if needed. Conflicts appear as SKIPPED with a diff reason — the batch never forces.
 
 ## Live-generation step (deferred)
 

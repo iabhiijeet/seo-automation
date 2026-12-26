@@ -73,7 +73,7 @@ services:
       dockerfile: apps/api/Dockerfile
     image: siteseo-api:prod
     working_dir: /app/apps/api
-    command: ["npx", "prisma", "migrate", "deploy"]
+    command: ["npx", "prisma", "migrate", "deploy", "--schema", "prisma/schema.prisma"]
     environment:
       <<: *api-env
     depends_on:

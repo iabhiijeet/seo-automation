@@ -6,9 +6,10 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 
 ## Layout
 
-- `apps/api` — Node, Express, Prisma, PostgreSQL. Holds all business logic, connectors, AI integration, publishing, verification. (BUILT — foundation)
-- `apps/web` — Next.js App Router UI only. Talks only to the Express API through a typed API client. (BUILT)
-- `packages/shared` — zod schemas, types shared between api and web. (PLANNED)
+- `apps/api` — Node, Express, Prisma, PostgreSQL. Owns all backend code, backend dependencies, Prisma schema/migrations/seed and backend CLI scripts. (BUILT — foundation; layout cleaned in Prompt #28.6)
+- `apps/web` — Next.js App Router UI only. Owns all frontend code and frontend dependencies (including `next.config.js` and `src/middleware.ts`); talks only to the Express API through a typed API client. (BUILT; layout cleaned in Prompt #28.6)
+- `packages/shared` — zod schemas, types and its own devDependencies shared between api and web. (BUILT)
+- Root `package.json` contains workspace scripts only; no backend/frontend runtime or dev dependencies are declared at the root. Repo-wide ops scripts stay in `scripts/` (secret scan, deploy config guard, DB backup/restore). (Prompt #28.6)
 - `apps/api/scripts/` — throwaway feasibility tooling (independent from future app code). Contains `01-read-product.ts`, `02-inspect-seo.ts`, `03-test-write.ts`, `04-test-seo-write.ts`, and `05-test-alt-text.ts`. (BUILT)
 
 ## Components (backend)
@@ -34,10 +35,10 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/services/auditLog.ts` — writeAuditLog helper. (BUILT — Prompt #12)
 - `src/services/csv.ts` — single shared `csv-parse/sync` CSV reader and row/column planner (BOM/CRLF/quoted multi-line cells, true file line numbers, header detection) used by `scripts/import-csv.ts`, `src/routes/import.ts`, `src/routes/generic.ts`, and `src/ai/links.ts`. (Prompt #24.6 fixes)
 - `src/services/itemSelection.ts` — SQL `NOT EXISTS`/`EXISTS` item selection before `ORDER BY`/`LIMIT` for `scripts/snapshot-fetch.ts` and `scripts/ai-batch.ts`. (Prompt #24.6 fixes)
-- `src/services/migrations.ts` — pending Prisma migration check (local `prisma/migrations` vs `_prisma_migrations`) used at API/worker startup and by `/health`. (Prompt #24.6 fixes)
+- `src/services/migrations.ts` — pending Prisma migration check (local `apps/api/prisma/migrations` vs `_prisma_migrations`) used at API/worker startup and by `/health`. (Prompt #24.6 fixes)
 - `src/connectors/` — Connector layer: Connector interface, BaseConnector abstract class (evidence-based `getCapabilityDetails()`), ConnectorRegistry, ConnectorError types. `WOOCOMMERCE` registered to `WooCommerceConnector` with `RankMathSeoAdapter` (Prompt #10); `GENERIC` registered to `GenericConnector` (Prompt #17: HMAC webhook writes, CSV/JSON import, export, SSRF guard). WordPress/Shopify remain unimplemented. (BUILT — Prompt #9 infrastructure, #10 WooCommerce connector + Rank Math SeoAdapter, #17 Generic connector)
 - `packages/shared/` — Shared types and zod schemas including credential schemas per platform. (BUILT — Prompt #9 and #11)
-- `prisma/schema.prisma` — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
+- `prisma/schema.prisma` (in `apps/api`) — Full data model with unique constraint on Site(workspaceId, baseUrl), ImportRun model, ImportSource/ImportStatus enums, Snapshot @@index([itemId, capturedAt]), LlmCall model. (see DATA_MODEL.md)
 
 ## Queue and batch processing (Prompt #23)
 
@@ -65,8 +66,14 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `src/test/setupEnv.ts` sets all test environment variables in one place and forces `DATABASE_URL` to the test database. Tests that temporarily change an env var must restore it and must not touch `DATABASE_URL`.
 - `src/test/setupCleanup.ts` truncates all tables (`RESTART IDENTITY CASCADE`) and deletes only this run's Redis keys (`QUEUE_PREFIX` on logical DB 15) after every test.
 - `src/test/setupEnv.ts` sets `REDIS_URL` to logical DB 15 and a unique `QUEUE_PREFIX` (`test:ssa:<pid>:<ts>`) per run, and refuses to run when `REDIS_URL` is not logical DB 15 and the prefix does not start with `test:` — tests never touch development queue data.
-- Lint: ESLint 10 flat configs in the repo root, `apps/api`, `apps/web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended); `npm run lint` fails on errors (no `|| true`).
-- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Latest totals: 28 API test files, 337 passed, 2 skipped (339 total); 12 web test files, 67 passed (67 total).
+- Lint: ESLint 10 flat configs in `apps/api`, `apps/web` (Next.js + react-hooks rules) and `packages/shared` (typescript-eslint recommended), each declaring its own lint devDependencies; `npm run lint --workspaces` fails on errors (no `|| true`).
+- `vitest.config.ts` runs files serially (`fileParallelism: false`, single fork) with the above setup. Latest totals: 33 API test files, 358 passed, 2 skipped (360 total); 12 web test files, 67 passed (67 total).
+
+## Frontend routing and auth gate (Prompt #28.6)
+
+- `apps/web/src/app/page.tsx` redirects `/` to `/dashboard` (307) so the root URL is never a 404.
+- `apps/web/src/middleware.ts` lives inside `src/` (next to `src/app`), which Next.js requires for middleware to be compiled; the previous root-level `apps/web/middleware.ts` was ignored (`middleware-manifest.json` was empty). It redirects unauthenticated requests for protected paths to `/login` and lets `/login`, `/api`, `_next`, static assets and `/favicon.ico` through. The API remains the session gatekeeper.
+- `apps/web/next.config.js` is the single Next.js config (stale `next.config.ts` and root `next.config.js` removed): dev rewrites `/api/*` to `http://127.0.0.1:4000/api/*`, production uses Caddy, and `output: "standalone"` with `outputFileTracingRoot` at repo root.
 
 ## Components (planned)
 
@@ -121,7 +128,7 @@ SiteSEO Automator is a multi-site AI content and SEO automation platform. It con
 - `/api/content/pending` registered before `/api/content/:id` (Prompt #26).
 - Helmet response headers and `httpOnly` + `SameSite=Lax` session cookie verified by tests (Prompt #26).
 - Deterministic verification layers: API E2E smoke with fakes (`src/__tests__/e2e-smoke.test.ts`), security/route-enumeration suite (`src/__tests__/security.test.ts`), and an on-demand 2,000-item / 2-site queue load test (`src/__tests__/queue.load.ts` via `npm run test:load`, excluded from `npm test`). (BUILT — Prompt #26)
-- Master key rotation: `apps/api/src/lib/crypto.ts` exports `normalizeMasterKey`, `encryptWithKey`, `decryptWithKey`; `apps/api/src/services/masterKeyRotation.ts` re-encrypts all `Site.encryptedCredentials` and `Site.webhookSecretEnc` in one verified transaction; `scripts/rotate-master-key.ts` (`npm run rotate:master-key`, `--dry-run`) reads keys from `MASTER_KEY`/`NEW_MASTER_KEY` only and never prints keys or plaintext. (BUILT — Prompt #27)
+- Master key rotation: `apps/api/src/lib/crypto.ts` exports `normalizeMasterKey`, `encryptWithKey`, `decryptWithKey`; `apps/api/src/services/masterKeyRotation.ts` re-encrypts all `Site.encryptedCredentials` and `Site.webhookSecretEnc` in one verified transaction; `apps/api/scripts/rotate-master-key.ts` (`npm run rotate:master-key`, `--dry-run`) reads keys from `MASTER_KEY`/`NEW_MASTER_KEY` only and never prints keys or plaintext. (BUILT — Prompt #27)
 - Operator documentation: `docs/RUNBOOK.md` and `docs/MANUAL_LIVE_STEPS.md` (linked from `CLAUDE.md` and `docs/HANDOFF.md`). (Prompt #27)
 - Test handle lifecycle: shared `IORedis` client, BullMQ `Queue` map and active `WorkerHandles` are cached on `globalThis` and closed in `setupCleanup.ts` `afterAll`; DB/Redis-backed files run serialized on one fork. (BUILT — Prompt #27.5)
 - Ops scripts in root `scripts/`: `backup-db.sh` (timestamped gitignored `backups/`, `--compose` mode for unpublished prod DB), `restore-db.sh` (`--i-know-this-is-production` required for non-`_test` DB, `--compose` mode), `secret-scan.mjs` (`npm run secret:scan`), `check-deployment-config.mjs` (`npm run check:deploy-config`, fails on Dockerfile `.env` copies or published Postgres/Redis ports). `npm audit` high/critical findings are documented (no auto-upgrade). (BUILT — Prompt #26/#28)

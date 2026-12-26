@@ -16,7 +16,7 @@ export const MIGRATE_DEPLOY_HINT = "Run 'npx prisma migrate deploy' to apply pen
 
 function localMigrationsDir(): string {
   // Works from both apps/api/src/services (tsx) and apps/api/dist/services (compiled).
-  return path.resolve(__dirname, "../../../../prisma/migrations");
+  return path.resolve(__dirname, "../../prisma/migrations");
 }
 
 function readLocalMigrations(): string[] {

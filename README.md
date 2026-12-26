@@ -39,7 +39,10 @@ Not built yet, and the README will not pretend otherwise:
 ## Repository layout
 
 ```
-apps/api                 Express API and BullMQ worker
+apps/api                 Express API and BullMQ worker (all backend dependencies and Prisma)
+  prisma/schema.prisma   Data model
+  prisma/migrations/     SQL migrations
+  prisma/seed.ts         Idempotent seed: one workspace and one admin user
   src/app.ts             Express app: helmet, logging, request ids, routes, error handler
   src/server.ts          HTTP entrypoint, fail-fast env validation, pending-migration check
   src/worker.ts          Standalone worker entrypoint
@@ -49,14 +52,15 @@ apps/api                 Express API and BullMQ worker
   src/ai/                prompt building, providers, validators, generation service, cost table
   src/queue/             Redis client, queues, rate limiter, batches, worker
   src/lib/               Prisma client, AES-256-GCM crypto, auth helpers, SSRF guard
-  prisma/seed.ts         Idempotent seed: one workspace and one admin user
-apps/web                 Next.js UI only, talks to the API
+  scripts/               Backend CLI scripts, including master key rotation
+apps/web                 Next.js UI only, talks to the API (all frontend dependencies)
+  next.config.js         Dev /api rewrite, production standalone output
+  src/app/page.tsx       Root redirect to /dashboard
   src/app/(auth)/login
   src/app/(protected)/   dashboard, sites, items, review, publishing, failed, batches, settings
-  middleware.ts          Session gate
+  src/middleware.ts      Session gate
 packages/shared          zod schemas and types shared by API and web
-prisma/schema.prisma     Data model and migrations
-scripts/                 secret scan, deploy config check, DB backup/restore, master key rotation
+scripts/                 Repo-wide ops: secret scan, deploy config check, DB backup/restore
 docs/                    architecture, API, data model, deployment, runbook, progress log
 ```
 
@@ -112,7 +116,7 @@ Requirements: Node 20+, npm, and Docker (or your own PostgreSQL 15 and Redis 7).
    npm run start:worker
    ```
 
-   The web app calls the API at `/api`, which `next.config.js` proxies to `http://127.0.0.1:4000/api`. `apps/web/.env.example` sets `NEXT_PUBLIC_API_URL` for anything that needs the API origin directly.
+   The web app calls the API at `/api`, which `apps/web/next.config.js` proxies to `http://127.0.0.1:4000/api`. `apps/web/.env.example` sets `NEXT_PUBLIC_API_URL` for anything that needs the API origin directly.
 
 6. Check it is alive: `curl http://127.0.0.1:4000/health` returns database connectivity and pending-migration state, and answers 503 when either is unhealthy.
 

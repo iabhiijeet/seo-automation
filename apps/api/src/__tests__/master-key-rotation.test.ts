@@ -9,7 +9,7 @@ const OLD_KEY = Buffer.from(process.env.MASTER_KEY!, "base64");
 const NEW_KEY = Buffer.alloc(32, 0x7b);
 
 const ROOT = resolve(__dirname, "../../../..");
-const SCRIPT = resolve(ROOT, "scripts/rotate-master-key.ts");
+const SCRIPT = resolve(ROOT, "apps/api/scripts/rotate-master-key.ts");
 const TSX = resolve(ROOT, "node_modules/.bin/tsx");
 
 async function seedSite(

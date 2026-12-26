@@ -29,7 +29,7 @@ export default async function setup(): Promise<void> {
     await admin.$disconnect();
   }
 
-  const schemaPath = path.resolve(process.cwd(), "../../prisma/schema.prisma");
+  const schemaPath = path.resolve(process.cwd(), "prisma/schema.prisma");
   const result = spawnSync(
     "npx",
     ["prisma", "migrate", "deploy", "--schema", schemaPath],

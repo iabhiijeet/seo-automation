@@ -16,6 +16,7 @@
     "db:generate": "prisma generate",
     "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
     "db:studio": "prisma studio",
+    "rotate:master-key": "tsx --env-file-if-exists=.env scripts/rotate-master-key.ts",
     "site:test": "tsx --env-file-if-exists=.env scripts/site-test.ts",
     "import:all": "tsx --env-file-if-exists=.env scripts/import-all.ts",
     "import:csv": "tsx --env-file-if-exists=.env scripts/import-csv.ts",
@@ -29,7 +30,6 @@
   "dependencies": {
     "@prisma/client": "^5.0.0",
     "@siteseo/shared": "0.0.0",
-    "@types/multer": "^2.3.0",
     "bcrypt": "^6.0.0",
     "bullmq": "^6.9.0",
     "cookie-parser": "^1.4.7",
@@ -46,15 +46,25 @@
     "zod": "^3.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/cors": "^2.8.19",
     "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
     "@types/supertest": "^6.0.0",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
     "prisma": "^5.0.0",
     "supertest": "^7.0.0",
     "tsx": "^4.23.16",
     "typescript": "^5.0.0",
+    "typescript-eslint": "^8.77.0",
     "vitest": "^3.0.0"
   },
   "prisma": {
-    "schema": "../../prisma/schema.prisma"
+    "schema": "prisma/schema.prisma"
   }
 }

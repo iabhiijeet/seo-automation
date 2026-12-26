@@ -14,11 +14,11 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
-COPY prisma/schema.prisma prisma/schema.prisma
+COPY apps/api/prisma/schema.prisma apps/api/prisma/schema.prisma
 COPY tsconfig.base.json tsconfig.base.json
 RUN npm ci --workspace=apps/api --workspace=packages/shared --include-workspace-root
 
-COPY prisma/ prisma/
+COPY apps/api/prisma/ apps/api/prisma/
 COPY packages/shared/ packages/shared/
 COPY apps/api/ apps/api/
 RUN npm run build -w packages/shared \
@@ -34,7 +34,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
-COPY prisma/schema.prisma prisma/schema.prisma
+COPY apps/api/prisma/schema.prisma apps/api/prisma/schema.prisma
 COPY tsconfig.base.json tsconfig.base.json
 RUN npm ci --omit=dev --workspace=apps/api --workspace=packages/shared --include-workspace-root \
  && npm cache clean --force
@@ -60,7 +60,7 @@ COPY --from=builder --chown=appuser:nodejs /app/apps/api/package.json ./apps/api
 COPY --from=builder --chown=appuser:nodejs /app/apps/api/dist ./apps/api/dist
 COPY --from=builder --chown=appuser:nodejs /app/packages/shared/package.json ./packages/shared/package.json
 COPY --from=builder --chown=appuser:nodejs /app/packages/shared/dist ./packages/shared/dist
-COPY --from=builder --chown=appuser:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=appuser:nodejs /app/apps/api/prisma ./apps/api/prisma
 
 USER appuser
 WORKDIR /app/apps/api

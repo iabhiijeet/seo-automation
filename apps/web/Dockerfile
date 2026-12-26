@@ -9,11 +9,9 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 COPY packages/shared/package.json packages/shared/package.json
-COPY prisma/schema.prisma prisma/schema.prisma
 COPY tsconfig.base.json tsconfig.base.json
 RUN npm ci --workspace=apps/web --workspace=packages/shared --include-workspace-root
 
-COPY prisma/ prisma/
 COPY packages/shared/ packages/shared/
 COPY apps/web/ apps/web/
 RUN npm run build -w packages/shared \
