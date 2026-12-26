@@ -320,3 +320,8 @@ RUNNING, COMPLETED, FAILED, CANCELLED
 - `ListEntry` (`list_entries`): `listId`, nullable `itemId`, `rowNumber`, `sourceUrl`, `position`, nullable `batchNumber`, `status` (`OK`, `DUPLICATE`, `UNRESOLVED`), `reason`, `sourceMeta` Json. Unique `(listId, rowNumber)`, index `(listId, batchNumber)` and `(listId, status)`.
 - `ListBatch` (`list_batches`): `listId`, `number`, `label`, `size`, `status` (`NOT_STARTED`, `IN_PROGRESS`, `DONE`), `gate` Json. Unique `(listId, number)`.
 - `Site.linkCleaningRules` Json nullable holds per-site cleaning overrides; defaults apply when null.
+
+## Guided batch runner (Prompt #30 migration `20261227090000_guided_batch_runner`)
+- `Batch` gained nullable `listId` and `listBatchNumber`, with index `(listId, listBatchNumber)`, to link batches to planned list batches.
+- `ListBatch.gate` may store `reviewConfirmed`, `reviewedAt`, `reviewedBy` plus the existing gate JSON; confirmation is also recorded in `AuditLog` action `list.batch.reviewed`.
+- `ProcessingList.settings` may store `gates` (`pilotReviewPct`, `reviewPct`, `reviewMin`, `failureRatePct`) in addition to earlier settings.

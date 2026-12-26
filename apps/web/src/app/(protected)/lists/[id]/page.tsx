@@ -131,9 +131,14 @@ export default function ListDetailPage() {
           )}
 
           <div>
+            <div className="flex gap-2">
             <Button asChild variant="outline">
               <a href={`/api/lists/${data.id}/report.csv`}>Download report CSV</a>
             </Button>
+            <Button asChild>
+              <Link href={`/lists/${data.id}/run`}>Run batches</Link>
+            </Button>
+          </div>
           </div>
         </>
       )}

@@ -3,6 +3,7 @@ import multer from "multer";
 import { prisma } from "../lib/db";
 import path from "node:path";
 import { enqueueJob } from "../queue/queues";
+import { getListBatchesWithGates, confirmListBatch } from "../services/guidedRunner";
 
 const upload = multer({
   dest: "/tmp",
@@ -212,6 +213,7 @@ export async function patchListSettingsHandler(req: any, res: Response) {
   const rules = body.cleaningRules ?? body.linkCleaning;
   if (rules) updated.linkCleaning = { ...(current.linkCleaning || {}), ...rules };
   if (body.linkMax) updated.linkMax = body.linkMax;
+  if (body.gates) updated.gates = { ...(current.gates || {}), ...body.gates };
 
   await prisma.processingList.update({
     where: { id: list.id },
@@ -274,4 +276,54 @@ export async function deleteListHandler(req: any, res: Response) {
 
   await prisma.processingList.delete({ where: { id: list.id } });
   return res.json({ ok: true });
+}
+
+export async function listListBatchesHandler(req: any, res: any) {
+  const user = (req as any).user;
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+  const list = await prisma.processingList.findFirst({ where: { id: req.params.id, workspaceId: user.workspaceId } });
+  if (!list) return res.status(404).json({ error: "Not found" });
+  try {
+    const result = await getListBatchesWithGates(list.id);
+    return res.json(result);
+  } catch (err: any) {
+    const status = err?.statusCode && Number.isInteger(err.statusCode) ? err.statusCode : 500;
+    return res.status(status).json({ error: status >= 500 ? "Internal error" : (err?.message ?? "Request failed") });
+  }
+}
+
+export async function confirmListBatchHandler(req: any, res: any) {
+  const user = (req as any).user;
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+  const list = await prisma.processingList.findFirst({ where: { id: req.params.id, workspaceId: user.workspaceId } });
+  if (!list) return res.status(404).json({ error: "Not found" });
+  const n = Number(req.params.number);
+  if (isNaN(n)) return res.status(400).json({ error: "Invalid batch number" });
+  try {
+    const result = await confirmListBatch({ workspaceId: user.workspaceId, userId: user.id, listId: list.id, batchNumber: n });
+    return res.json(result);
+  } catch (err: any) {
+    const status = err?.statusCode && Number.isInteger(err.statusCode) ? err.statusCode : 500;
+    return res.status(status).json({ error: status >= 500 ? "Internal error" : (err?.message ?? "Request failed") });
+  }
+}
+
+export async function pauseListHandler(req: any, res: any) {
+  const user = (req as any).user;
+  if (!user) return res.status(401).json({ error: "Unauthorized" });
+  const list = await prisma.processingList.findFirst({ where: { id: req.params.id, workspaceId: user.workspaceId } });
+  if (!list) return res.status(404).json({ error: "Not found" });
+  const batches = await prisma.batch.findMany({
+    where: { listId: list.id, status: { in: ["QUEUED", "RUNNING", "PAUSED"] } },
+    select: { id: true },
+  });
+  let paused = 0;
+  for (const b of batches) {
+    try {
+      const { pauseBatch } = await import("../queue/batches.js");
+      await pauseBatch(user.workspaceId, b.id);
+      paused++;
+    } catch {}
+  }
+  return res.json({ ok: true, paused });
 }

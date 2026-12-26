@@ -71,6 +71,9 @@ import {
   patchListSettingsHandler,
   replanHandler,
   deleteListHandler,
+  listListBatchesHandler,
+  confirmListBatchHandler,
+  pauseListHandler,
 } from "./routes/lists";
 
 export function createApp(): Application {
@@ -176,6 +179,9 @@ export function createApp(): Application {
   app.get("/api/lists/:id/report.csv", reportCsvHandler as any);
   app.patch("/api/lists/:id/settings", patchListSettingsHandler as any);
   app.post("/api/lists/:id/replan", replanHandler as any);
+  app.get("/api/lists/:id/batches", listListBatchesHandler as any);
+  app.post("/api/lists/:id/batches/:number/confirm", confirmListBatchHandler as any);
+  app.post("/api/lists/:id/pause", pauseListHandler as any);
   app.delete("/api/lists/:id", deleteListHandler as any);
 
   app.use(notFoundHandler);

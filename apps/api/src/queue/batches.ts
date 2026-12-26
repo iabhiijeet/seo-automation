@@ -5,10 +5,13 @@ import { getSettings, maxItemsForStep } from "./settings";
 import { estimateCost } from "../ai/cost";
 import { livePublishAllowed } from "../services/publish";
 import { getProjection } from "../services/estimates";
+import { checkBatchGateForCreate } from "../services/guidedRunner";
 import { defaultRegistry } from "../connectors/registry";
 
 export type BatchCreateInput = {
-  siteId: string;
+  siteId?: string;
+  listId?: string;
+  listBatchNumber?: number;
   step: BatchStep;
   requestedBy?: string | null;
   itemIds?: string[];
@@ -155,7 +158,37 @@ async function estimateGenerateCost(itemCount: number): Promise<{ estimate: numb
 }
 
 export async function createBatch(workspaceId: string, input: BatchCreateInput) {
-  const site = await getSiteOrThrow(input.siteId, workspaceId);
+  // Resolve site and items from a guided list batch when requested.
+  let resolvedSiteId = input.siteId;
+  let resolvedItemIds = input.itemIds;
+  if (input.listId && input.listBatchNumber === undefined) {
+    throw Object.assign(new Error("listBatchNumber is required when listId is provided"), { statusCode: 400 });
+  }
+  if (input.listId && input.listBatchNumber !== undefined) {
+    const list = await prisma.processingList.findFirst({ where: { id: input.listId, workspaceId } });
+    if (!list) throw Object.assign(new Error("List not found"), { statusCode: 404 });
+    if (!resolvedSiteId) resolvedSiteId = list.siteId;
+    if (resolvedSiteId !== list.siteId) throw Object.assign(new Error("Site does not match list"), { statusCode: 400 });
+    const lb = await prisma.listBatch.findUnique({ where: { listId_number: { listId: input.listId, number: input.listBatchNumber } } });
+    if (!lb) throw Object.assign(new Error("Planned batch not found"), { statusCode: 404 });
+    const gate = await checkBatchGateForCreate(input.listId, input.listBatchNumber);
+    if (gate.locked) {
+      throw Object.assign(new Error(gate.missing.join(" ") || "This batch is locked."), { statusCode: 409 });
+    }
+    const entries = await prisma.listEntry.findMany({
+      where: { listId: input.listId, batchNumber: input.listBatchNumber, status: "OK" },
+      select: { itemId: true },
+    });
+    const ids = Array.from(new Set(entries.map((e) => e.itemId).filter((v): v is string => !!v)));
+    if (ids.length === 0) throw Object.assign(new Error("No eligible items in this planned batch."), { statusCode: 400 });
+    resolvedItemIds = ids;
+  }
+  // Apply resolved values back to input so downstream logic is unchanged.
+  input.siteId = resolvedSiteId;
+  if (resolvedItemIds) input.itemIds = resolvedItemIds;
+  if (!resolvedSiteId) throw Object.assign(new Error("siteId is required"), { statusCode: 400 });
+
+  const site = await getSiteOrThrow(resolvedSiteId, workspaceId);
   const settings = await getSettings();
   const step = input.step;
   const stepMax = maxItemsForStep(step, settings);
@@ -180,7 +213,7 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
     }
   }
 
-  const eligibility = await resolveEligibleIds(step, input.siteId, input, maxItems);
+  const eligibility = await resolveEligibleIds(step, input.siteId!, input, maxItems);
 
   if (step === "GENERATE" && !input.dryRun) {
     const cap = input.costCap ?? settings.generateCostCapUsd;
@@ -196,11 +229,11 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
     // Surface the statistical projection (cost/time ranges + assumptions) in
     // GENERATE dry runs; guards above are unchanged and still use the
     // conservative per-item estimate.
-    const projection = step === "GENERATE" ? await getProjection(input.siteId) : null;
+    const projection = step === "GENERATE" ? await getProjection(input.siteId!) : null;
     return {
       dryRun: true,
       step,
-      siteId: input.siteId,
+      siteId: input.siteId!,
       eligible: eligibility.eligibleIds.length,
       skipped: eligibility.skipped,
       costEstimate: projection?.estimate
@@ -217,9 +250,11 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
   const batch = await prisma.$transaction(async (tx) => {
     const b = await tx.batch.create({
       data: {
-        siteId: input.siteId,
+        siteId: input.siteId!,
         step,
         status: "QUEUED",
+        listId: input.listId ?? null,
+        listBatchNumber: input.listBatchNumber ?? null,
         requestedBy: input.requestedBy ?? null,
         totals: totals as any,
         filter: (input.filter ?? null) as any,
@@ -240,7 +275,7 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
   // Enqueue jobs (after commit). Duplicates ignored by jobId.
   for (const part of chunk(eligibility.eligibleIds, 200)) {
     await Promise.all(part.map((itemId) => enqueueJob(step.toLowerCase() as any, {
-      batchId: batch.id, itemId, siteId: input.siteId, step: step.toLowerCase() as any,
+      batchId: batch.id, itemId, siteId: input.siteId!, step: step.toLowerCase() as any,
     } satisfies JobPayload)));
   }
 

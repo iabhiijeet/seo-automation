@@ -89,12 +89,16 @@ export async function contentHandler(req: any, res: any) {
 export async function contentPendingHandler(req: any, res: any) {
   const user = (req as any).user;
   if (!user) return res.status(401).json({ error: "Unauthorized" });
-  const { siteId } = req.query;
+  const { siteId, listId, listBatchNumber } = req.query;
   if (!siteId) return res.status(400).json({ error: "siteId is required" });
+  const listFilter: any = {};
+  if (listId) {
+    listFilter.listEntries = { some: { listId, ...(listBatchNumber !== undefined ? { batchNumber: Number(listBatchNumber) } : {}) } };
+  }
   const contents = await prisma.generatedContent.findMany({
     where: {
       status: GeneratedContentStatus.VALID,
-      item: { siteId, site: { workspaceId: user.workspaceId } },
+      item: { siteId, site: { workspaceId: user.workspaceId }, ...listFilter },
     },
     select: {
       id: true, itemId: true, version: true, provider: true, model: true, fields: true,

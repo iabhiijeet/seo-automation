@@ -363,11 +363,13 @@ model Batch {
   requestedBy  String?
   totals       Json
   filter       Json?
-  maxItems     Int
-  costEstimate Decimal?
-  costCap      Decimal?
-  stopReason   String?
-  createdAt    DateTime    @default(now())
+  maxItems         Int
+  costEstimate     Decimal?
+  costCap          Decimal?
+  stopReason       String?
+  listId           String?
+  listBatchNumber  Int?
+  createdAt        DateTime    @default(now())
   startedAt    DateTime?
   finishedAt   DateTime?
 
@@ -376,6 +378,7 @@ model Batch {
 
   @@index([siteId, createdAt])
   @@index([status, createdAt])
+  @@index([listId, listBatchNumber])
   @@map("batches")
 }
 

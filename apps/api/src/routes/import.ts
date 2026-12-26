@@ -253,6 +253,8 @@ export async function siteCountsHandler(req: any, res: any) {
 
 const itemListSchema = z.object({
   siteId: z.string(),
+  listId: z.string().optional(),
+  listBatchNumber: z.coerce.number().int().optional(),
   status: z.string().optional(),
   search: z.string().optional(),
   contentType: z.string().optional(),
@@ -273,7 +275,7 @@ export async function listItemsHandler(req: any, res: any) {
     return res.status(400).json({ error: "Invalid query", issues: parseResult.error.flatten().fieldErrors });
   }
 
-  const { siteId, status, search, contentType, sort, order, page, pageSize } = parseResult.data;
+  const { siteId, status, search, contentType, sort, order, page, pageSize, listId, listBatchNumber } = parseResult.data;
 
   const site = await prisma.site.findFirst({
     where: { id: siteId, workspaceId: user.workspaceId },
@@ -299,6 +301,11 @@ export async function listItemsHandler(req: any, res: any) {
       { slug: { contains: search, mode: "insensitive" } },
       { externalId: { contains: search, mode: "insensitive" } },
     ];
+  }
+  if (listId) {
+    const listFilter: any = { listId };
+    if (listBatchNumber !== undefined) listFilter.batchNumber = listBatchNumber;
+    where.listEntries = { some: listFilter };
   }
 
   const [items, total] = await Promise.all([

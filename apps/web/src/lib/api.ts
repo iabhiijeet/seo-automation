@@ -109,6 +109,10 @@ export const api = {
   getSettings: () => apiRequest<AppSettings>("/api/settings"),
   patchSettings: (body: SettingsPatch) => apiRequest<AppSettings>("/api/settings", { method: "PATCH", body }),
   listSites: () => apiRequest<{ sites: Site[] }>("/api/sites").then((r) => r.sites),
+  listListBatches: (listId: string) => apiRequest<ListBatchesResponse>(`/api/lists/${encodeURIComponent(listId)}/batches`),
+  confirmListBatch: (listId: string, number: number) =>
+    apiRequest<{ ok: true; number: number; confirmedAt: string }>(`/api/lists/${encodeURIComponent(listId)}/batches/${number}/confirm`, { method: "POST" }),
+  pauseList: (listId: string) => apiRequest<{ ok: true; paused: number }>(`/api/lists/${encodeURIComponent(listId)}/pause`, { method: "POST" }),
   me: () => apiRequest<Me>("/api/auth/me"),
 };
 
@@ -263,7 +267,9 @@ export interface BatchList {
 }
 
 export interface BatchCreateInput {
-  siteId: string;
+  siteId?: string;
+  listId?: string;
+  listBatchNumber?: number;
   step: BatchStep;
   itemIds?: string[];
   filter?: { status?: string[]; q?: string };
@@ -317,4 +323,52 @@ export interface Me {
   email: string;
   role: string;
   workspaceId: string;
+}
+
+export interface ListBatchCounts {
+  fetched: number;
+  generated: number;
+  flaggedForReview: number;
+  approved: number;
+  rejected: number;
+  published: number;
+  failed: number;
+}
+
+export interface ListBatchGate {
+  locked: boolean;
+  missing: string[];
+  reviewedCount: number;
+  requiredReview: number;
+  flaggedTotal: number;
+  flaggedReviewed: number;
+  failureRatePct: number;
+  reviewConfirmed: boolean;
+  reviewedAt?: string | null;
+  reviewedBy?: string | null;
+}
+
+export interface ListBatchStepBatch {
+  id: string;
+  status: BatchStatus;
+  step: BatchStep;
+  counts: Record<string, number>;
+  createdAt: string;
+}
+
+export interface ListBatchStats {
+  number: number;
+  label: string;
+  size: number;
+  status: string;
+  counts: ListBatchCounts;
+  costSoFar: number;
+  gate: ListBatchGate;
+  sample: { size: number; itemIds: string[]; flaggedItemIds: string[] };
+  stepBatches: Record<string, ListBatchStepBatch>;
+}
+
+export interface ListBatchesResponse {
+  batches: ListBatchStats[];
+  gates: { pilotReviewPct: number; reviewPct: number; reviewMin: number; failureRatePct: number };
 }

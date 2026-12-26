@@ -170,3 +170,8 @@ npm run build
 ```
 
 Production (local verification only; actual deployment is a manual operator action): see `docs/DEPLOYMENT.md`.
+
+## Prompt #30
+- Added guided run screen `/lists/[id]/run` with per-planned-batch gates and stepper; batches gain `listId`/`listBatchNumber`; `POST /api/batches` resolves items from `ListEntry`; `GET /api/lists/:id/batches`, confirm and pause endpoints; items and review queue accept list filters.
+- Run `npx prisma migrate deploy` after pulling.
+- 3x green: API 366 passed | 2 skipped (368), 34 files; web 72 passed (72), 13 files; typecheck/lint/next build PASS.

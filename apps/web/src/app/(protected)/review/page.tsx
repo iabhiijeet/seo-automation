@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
+import { Suspense } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
@@ -34,14 +35,23 @@ interface PendingContent {
   item: { id: string; externalId: string; title: string; status: string };
 }
 
-export default function ReviewPage() {
+function ReviewPage() {
   const _pathname = usePathname();
   const queryClient = useQueryClient();
-  const siteId = selectedSiteId();
+  const searchParams = useSearchParams();
+  const siteId = searchParams?.get("siteId") || selectedSiteId();
+  const listId = searchParams?.get("listId") || "";
+  const listBatchNumber = searchParams?.get("listBatchNumber") || "";
 
   const { data: contents = [], isLoading, error } = useQuery<PendingContent[]>({
-    queryKey: ["content/pending", siteId],
-    queryFn: () => api.get<PendingContent[]>(`/api/content/pending?siteId=${encodeURIComponent(siteId)}`),
+    queryKey: ["content/pending", siteId, listId, listBatchNumber],
+    queryFn: () => {
+      const p = new URLSearchParams();
+      p.set("siteId", siteId);
+      if (listId) p.set("listId", listId);
+      if (listBatchNumber) p.set("listBatchNumber", listBatchNumber);
+      return api.get<PendingContent[]>(`/api/content/pending?${p.toString()}`);
+    },
     enabled: !!siteId,
   });
 
@@ -185,5 +195,13 @@ export default function ReviewPage() {
         );
       })}
     </div>
+  );
+}
+
+export default function ReviewPageWrapper() {
+  return (
+    <Suspense fallback={<div className="text-muted-foreground">Loading review queue…</div>}>
+      <ReviewPage />
+    </Suspense>
   );
 }

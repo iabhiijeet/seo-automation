@@ -5,7 +5,9 @@ import { readHeartbeats } from "../queue/limiter";
 import { getRedis } from "../queue/redis";
 
 const createSchema = z.object({
-  siteId: z.string().min(1),
+  siteId: z.string().min(1).optional(),
+  listId: z.string().min(1).optional(),
+  listBatchNumber: z.number().int().nonnegative().optional(),
   step: z.enum(["FETCH", "GENERATE", "PUBLISH"]),
   itemIds: z.array(z.string().min(1)).optional(),
   filter: z.object({ status: z.array(z.string()).optional(), q: z.string().optional() }).optional(),
