@@ -96,7 +96,7 @@ Run all commands from the project root `apps/`:
 
 ## Last completed task
 
-Prompt #28.7 — made `apps/` the project root (`api` backend, `web` frontend): moved all project files under `apps/`, re-rooted workspaces/tsconfig/Next.js/Docker/compose/scripts/tests/docs, set explicit Compose project names, verified with 3× identical API+web suites, typecheck/lint/next build/secret-scan/deploy-config/compose build and running local servers. No live deployment or image push.
+Prompt #28.7 (`5a7e14f`) — made `apps/` the project root (`api` backend, `web` frontend): moved all project files under `apps/`, re-rooted workspaces/tsconfig/Next.js/Docker/compose/scripts/tests/docs, set explicit Compose project names, verified with 3× identical API+web suites, typecheck/lint/next build/secret-scan/deploy-config/compose build and running local servers. No live deployment or image push.
 
 ## Next prompt
 
