@@ -4,7 +4,7 @@ import * as React from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { api, type Site, type SystemStatus } from "@/lib/api";
+import { api, type SystemStatus } from "@/lib/api";
 import { setCookie, removeCookie, getSelectedSiteId } from "@/lib/session";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +22,7 @@ const NAV: { key: string; href: string; label: string }[] = [
 ];
 
 export function SiteSwitcher() {
-  const { data: sites } = useQuery({ queryKey: ["sites"], queryFn: () => api.get<Site[]>("/api/sites") });
+  const { data: sites } = useQuery({ queryKey: ["sites"], queryFn: () => api.listSites() });
   const router = useRouter();
   const pathname = usePathname();
   const selected = getSelectedSiteId() || (sites?.[0]?.id ?? "");
@@ -37,9 +37,7 @@ export function SiteSwitcher() {
   return (
     <Select defaultValue={selected} onValueChange={handleChange}>
       <SelectTrigger className="w-[260px]">
-        <SelectItem value={selected} disabled>
-          {sites.find((s) => s.id === selected)?.name ?? "Select site"}
-        </SelectItem>
+        {sites.find((s) => s.id === selected)?.name ?? "Select site"}
       </SelectTrigger>
       <SelectContent>
         {sites.map((s) => (

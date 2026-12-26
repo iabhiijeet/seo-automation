@@ -108,6 +108,7 @@ export const api = {
   queueStatus: () => apiRequest<QueueStatus>("/api/queues/status"),
   getSettings: () => apiRequest<AppSettings>("/api/settings"),
   patchSettings: (body: SettingsPatch) => apiRequest<AppSettings>("/api/settings", { method: "PATCH", body }),
+  listSites: () => apiRequest<{ sites: Site[] }>("/api/sites").then((r) => r.sites),
   me: () => apiRequest<Me>("/api/auth/me"),
 };
 

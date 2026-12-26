@@ -62,7 +62,7 @@ export default function SitesPage() {
 
   const { data: sites = [], isLoading, error } = useQuery<Site[]>({
     queryKey: ["sites"],
-    queryFn: () => api.get<Site[]>("/api/sites"),
+    queryFn: () => api.listSites(),
     enabled: !!siteId,
   });
 

@@ -5,7 +5,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  api, type Site, type Batch, type BatchCreateResult, type BatchDryRun,
+  api, type Batch, type BatchCreateResult, type BatchDryRun,
 } from "@/lib/api";
 import { getCookie } from "@/lib/session";
 import { Button } from "@/components/ui/button";
@@ -51,7 +51,7 @@ export default function BatchesPage() {
     setCursorStack([]);
   }, [state, pathname]);
 
-  const { data: sites } = useQuery({ queryKey: ["sites"], queryFn: () => api.get<Site[]>("/api/sites") });
+  const { data: sites } = useQuery({ queryKey: ["sites"], queryFn: () => api.listSites() });
   const { data, isLoading, error } = useQuery({
     queryKey: ["batches", state, cursor],
     queryFn: () => api.listBatches({ ...state, limit: 20, cursor }),
