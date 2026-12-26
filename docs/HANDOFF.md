@@ -85,7 +85,7 @@ Prompts **#0–#28 and #28.6 are DONE** on `master`: TASK 0 read-only live check
 
 ## Last completed task
 
-Prompt #28.6 — started all local servers, fixed `GET /` 404 and root-level middleware, moved Prisma/migrations/rotation script and all backend/frontend packages into their owning workspaces, removed stale root configs, updated Dockerfiles/compose/docs. Verified with `docker compose build`, config guard, secret scan, typecheck/lint/next build and 3× identical API+web suites. All servers are running locally; no live deployment or image push.
+Prompt #28.6 (`2106274`) — started all local servers, fixed `GET /` 404 and root-level middleware, moved Prisma/migrations/rotation script and all backend/frontend packages into their owning workspaces, removed stale root configs, updated Dockerfiles/compose/docs. Verified with `docker compose build`, config guard, secret scan, typecheck/lint/next build and 3× identical API+web suites. All servers are running locally; no live deployment or image push.
 
 ## Next prompt
 
