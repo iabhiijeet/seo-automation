@@ -72,8 +72,9 @@ model Workspace {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users    User[]
-  sites    Site[]
+  users            User[]
+  sites            Site[]
+  processingLists  ProcessingList[]
   auditLogs AuditLog[]
 
   @@map("workspaces")
@@ -111,13 +112,15 @@ model Site {
   allowImageAltWrite Boolean       @default(false)
   webhookUrl         String?
   webhookSecretEnc   String?
+  linkCleaningRules  Json?
   status             SiteStatus  @default(ACTIVE)
   createdAt          DateTime    @default(now())
   updatedAt          DateTime    @updatedAt
 
   workspace      Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  items          Item[]
-  promptTemplates PromptTemplate[]
+  items            Item[]
+  processingLists  ProcessingList[]
+  promptTemplates  PromptTemplate[]
   auditLogs      AuditLog[]
   importRuns     ImportRun[]
   batches        Batch[]
@@ -146,7 +149,8 @@ model Item {
   generatedContent GeneratedContent[]
   publishingLogs PublishingLog[]
   linkTargets ItemLinkTarget[]
-  batchItems BatchItem[]
+  batchItems  BatchItem[]
+  listEntries ListEntry[]
   sourceMeta Json?
 
   @@unique([siteId, externalId, contentType])
@@ -390,6 +394,92 @@ model BatchItem {
   @@unique([batchId, itemId])
   @@index([batchId, status])
   @@map("batch_items")
+}
+
+enum ProcessingListStatus {
+  IMPORTING
+  READY
+  FAILED
+}
+
+enum ListEntryStatus {
+  OK
+  DUPLICATE
+  UNRESOLVED
+}
+
+enum ListBatchStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  DONE
+}
+
+model ProcessingList {
+  id             String                 @id @default(cuid())
+  workspaceId    String
+  siteId         String
+  name           String
+  sourceFileName String
+  status         ProcessingListStatus   @default(IMPORTING)
+  totals         Json?
+  settings       Json?
+  createdBy      String?
+  phase          String?                @default("queued")
+  cursor         String?
+  startedAt      DateTime?              @default(now())
+  finishedAt     DateTime?
+  lastError      String?
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  site      Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  entries   ListEntry[]
+  batches   ListBatch[]
+
+  @@index([workspaceId, createdAt])
+  @@index([siteId, createdAt])
+  @@map("processing_lists")
+}
+
+model ListEntry {
+  id          String          @id @default(cuid())
+  listId      String
+  itemId      String?
+  rowNumber   Int
+  sourceUrl   String
+  position    Int
+  batchNumber Int?
+  status      ListEntryStatus  @default(OK)
+  reason      String?
+  sourceMeta  Json?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  list ProcessingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  item Item?          @relation(fields: [itemId], references: [id], onDelete: SetNull)
+
+  @@unique([listId, rowNumber])
+  @@index([listId, batchNumber])
+  @@index([listId, status])
+  @@map("list_entries")
+}
+
+model ListBatch {
+  id     String          @id @default(cuid())
+  listId String
+  number Int
+  label  String
+  size   Int
+  status ListBatchStatus @default(NOT_STARTED)
+  gate   Json?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  list ProcessingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, number])
+  @@map("list_batches")
 }
 
 model Settings {

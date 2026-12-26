@@ -125,6 +125,7 @@ export type SiteResponse = {
   status: string;
   allowImageAltWrite: boolean;
   webhookUrl: string | null;
+  linkCleaningRules: unknown;
   credentialStatus: Record<string, boolean>;
   itemCount: number;
   itemCountByStatus: Record<string, number>;
@@ -152,6 +153,7 @@ export function serializeSite(
     status: site.status,
     allowImageAltWrite: site.allowImageAltWrite ?? false,
     webhookUrl: site.webhookUrl ?? null,
+    linkCleaningRules: (site as any).linkCleaningRules ?? null,
     credentialStatus: credentialStatus(site),
     itemCount: site._count?.items ?? site.items?.length ?? 0,
     itemCountByStatus: itemCountByStatus ?? {},

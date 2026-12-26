@@ -21,6 +21,7 @@ import {
   parseItemsSearch, itemsSearchToParams, toggleId, selectAllOnPage, DEFAULT_ITEMS_STATE, type ItemsUrlState,
 } from "@/lib/items-utils";
 import { BulkBatchPanel } from "@/components/bulk-batch-panel";
+import { SheetUploadDialog } from "@/components/sheet-upload-dialog";
 
 const ITEM_STATUSES = ["PENDING", "FETCHING", "GENERATING", "VALIDATING", "AWAITING_APPROVAL", "APPROVED", "PUBLISHING", "PUBLISHED", "FAILED"] as const;
 
@@ -77,6 +78,7 @@ export default function ItemsPage() {
   const [urlState, setUrlState] = useUrlItemsState({ ...DEFAULT_ITEMS_STATE, siteId: selectedSiteIdCookie() });
   const [selection, setSelection] = React.useState<Set<string>>(new Set());
   const [importOpen, setImportOpen] = React.useState(false);
+  const [sheetOpen, setSheetOpen] = React.useState(false);
   const [importKind, setImportKind] = React.useState<"csv" | "generic">("csv");
   const [importFile, setImportFile] = React.useState<File | null>(null);
   const [importText, setImportText] = React.useState("");
@@ -125,7 +127,8 @@ export default function ItemsPage() {
           <h1 className="text-2xl font-semibold">Items</h1>
           <p className="text-muted-foreground">Imported items for site <strong>{urlState.siteId}</strong>.</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          <Button size="sm" onClick={() => setSheetOpen(true)}>Upload sheet</Button>
           <Link href="/dashboard">← Back to dashboard</Link>
         </div>
       </div>
@@ -329,6 +332,8 @@ export default function ItemsPage() {
       <div className="fixed bottom-4 left-4 z-50">
         <Button onClick={() => setImportOpen(true)}>Import</Button>
       </div>
+
+      <SheetUploadDialog siteId={urlState.siteId} open={sheetOpen} onClose={() => setSheetOpen(false)} />
     </div>
   );
 }

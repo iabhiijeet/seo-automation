@@ -313,3 +313,10 @@ RUNNING, COMPLETED, FAILED, CANCELLED
 - **No new tables for projections (Prompt #25)**: `LlmCall` (latencyMs, inputTokens, outputTokens, success, purpose) and `GeneratedContent` (tokensIn, tokensOut, createdAt/updatedAt, issues.costEstimate) are sampled on demand with bounded `take`; `purpose = ai:generate:item=<itemId>` attributes `LlmCall` rows to a site via `Item.siteId`. Price tiers live in code (`api/src/ai/cost.ts`), not in the DB.
 - **@@unique([workspaceId, baseUrl])** on Site — prevents duplicate sites per workspace; returns 409 on conflict.
 - **No schema changes in Prompts #25–#28**: cost/time estimates, projections, E2E smoke, load test, security hardening, operator docs/rotation and production deployment all use existing models and `test:`-prefixed isolated Redis keys; production schema changes are applied by the one-shot `migrate` service (`npx prisma migrate deploy`) before api/worker start.
+
+## Processing lists (Prompt #29 migration `20261226120000_sheet_upload_and_batch_plan`)
+
+- `ProcessingList` (`processing_lists`): `workspaceId`, `siteId`, `name`, `sourceFileName`, `status` (`IMPORTING`, `READY`, `FAILED`), `totals` Json (summary), `settings` Json (`linkCleaning`, `linkMax`, `batchSizes`, `catalogFreshnessHours`, plus internal mapping/file path), `createdBy`, `phase`, `cursor`, timestamps.
+- `ListEntry` (`list_entries`): `listId`, nullable `itemId`, `rowNumber`, `sourceUrl`, `position`, nullable `batchNumber`, `status` (`OK`, `DUPLICATE`, `UNRESOLVED`), `reason`, `sourceMeta` Json. Unique `(listId, rowNumber)`, index `(listId, batchNumber)` and `(listId, status)`.
+- `ListBatch` (`list_batches`): `listId`, `number`, `label`, `size`, `status` (`NOT_STARTED`, `IN_PROGRESS`, `DONE`), `gate` Json. Unique `(listId, number)`.
+- `Site.linkCleaningRules` Json nullable holds per-site cleaning overrides; defaults apply when null.

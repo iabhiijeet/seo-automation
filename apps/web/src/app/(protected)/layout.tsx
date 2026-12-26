@@ -14,6 +14,7 @@ const NAV: { key: string; href: string; label: string }[] = [
   { key: "dashboard", href: "/dashboard", label: "Dashboard" },
   { key: "sites", href: "/sites", label: "Sites" },
   { key: "items", href: "/items", label: "Items" },
+  { key: "lists", href: "/lists", label: "Lists" },
   { key: "review", href: "/review", label: "Review" },
   { key: "publishing", href: "/publishing", label: "Publishing" },
   { key: "batches", href: "/batches", label: "Batches" },

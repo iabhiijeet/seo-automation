@@ -614,3 +614,19 @@ Updates guard settings: `fetchMaxItemsPerBatch`, `generateMaxItemsPerBatch`, `pu
 - 429 — Too many requests (rate limit exceeded)
 - 500 — Internal server error (operational errors include message; non-operational return generic message in production)
 - 503 — Service degraded (e.g. database unavailable)
+
+## Processing lists (Prompt #29)
+
+All routes require auth, are workspace scoped, and use the standard CSRF rule (`X-Requested-With: ssa` or JSON) for state changes.
+
+- `POST /api/sites/:id/lists` — multipart upload (field `file`, up to 25 MB; optional `name`, `mapping`, `batchSizes`/`sizes`, `cleaningRules`/`linkCleaning`, `linkMax`). Stores the file in a temp location, creates a `ProcessingList` with status `IMPORTING`, enqueues an import-list job on the existing fetch queue, then returns **201** `{ id, status }` without doing long work.
+- `GET /api/lists` — lists the workspace's processing lists (optional `?siteId=`). Returns `{ lists }`.
+- `GET /api/lists/:id` — returns the list plus `progress: { phase, counts, etaSeconds }`, `totals` (summary), `settings` and `batches`.
+- `GET /api/lists/:id/entries` — paginated entries (`page`, `pageSize`, filters `status`, `batchNumber`, `search`). Returns `{ items, total, page, pageSize, totalPages }`.
+- `GET /api/lists/:id/report.csv` — streamed CSV of unresolved rows and excluded links with reasons, with formula-injection escaping.
+- `PATCH /api/lists/:id/settings` — updates `batchSizes`/`sizes` and `cleaningRules`/`linkCleaning` (and `linkMax`).
+- `POST /api/lists/:id/replan` — re-runs planning; **409** if any batch is `IN_PROGRESS` or `DONE`.
+- `DELETE /api/lists/:id` — deletes the list; **409** if any batch has started.
+- `PATCH /api/items/:id/links/:linkId` remains the way to include or exclude a single link.
+
+Worker phases for an import-list job (resumable by saved cursor/phase): `indexing` (listing import, 100 per page, only when the published catalog is missing or older than `catalogFreshnessHours`, default 24 h), `matching` (local match by slug and permalink path), `cleaning` (local link cleaning and `ItemLinkTarget` upsert, no per-row or per-link site calls), `planning` (pilot + batches), then status `READY` with a summary in `totals`.

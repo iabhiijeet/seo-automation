@@ -10,7 +10,7 @@ const NEW_KEY = Buffer.alloc(32, 0x7b);
 
 const ROOT = resolve(__dirname, "../../..");
 const SCRIPT = resolve(ROOT, "api/scripts/rotate-master-key.ts");
-const TSX = resolve(ROOT, "node_modules/.bin/tsx");
+const TSX = resolve(ROOT, "api/node_modules/.bin/tsx");
 
 async function seedSite(
   suffix: string,

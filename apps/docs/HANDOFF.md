@@ -4,7 +4,7 @@
 
 **`apps/` is the project root.** The enclosing `seo-automation/` directory holds only `.git` and local harness metadata; all workspace code, `package.json`/`package-lock.json`, `node_modules`, Dockerfiles, compose files, `scripts/`, `docs/` and markdown docs live under `apps/`. Inside `apps/`, `api/` is the backend (Express, Prisma, BullMQ worker) and `web/` is the frontend (Next.js UI only), with `packages/shared` for shared zod schemas/types.
 
-Prompts **#0–#28, #28.6 and #28.7 are DONE** on `master`: TASK 0 read-only live check (2026-12-23), #24.6 fixes, #25 cost/time estimates and projections, #26 hardening (E2E smoke, load test, security suite, backups, secret scan), #27 operational docs + master key rotation, #27.5 test timeout flake fix, #28 production deployment (Dockerfiles, compose/Caddy, env template, deployment docs, config guards, local config/build verification only), #28.6 local server startup, root-route/middleware fix and workspace layout cleanup, and #28.7 making `apps/` the project root. Backend (crypto, auth, connectors, sites, import/snapshots, shared CSV parser, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs, estimates/projections), the full UI (#18–#22 + #25 dashboard card + #24 bulk/settings), BullMQ queue/batch layer (#23), housekeeping (#24.5/#24.6), hardening (#26), operator docs/rotation (#27), deployment (#28) and root re-structure (#28.7) are implemented.
+Prompts **#0–#28, #28.6, #28.7, #28.8 and #29 are DONE** on `master`: TASK 0 read-only live check (2026-12-23), #24.6 fixes, #25 cost/time estimates and projections, #26 hardening (E2E smoke, load test, security suite, backups, secret scan), #27 operational docs + master key rotation, #27.5 test timeout flake fix, #28 production deployment (Dockerfiles, compose/Caddy, env template, deployment docs, config guards, local config/build verification only), #28.6 local server startup, root-route/middleware fix and workspace layout cleanup, and #28.7 making `apps/` the project root. Backend (crypto, auth, connectors, sites, import/snapshots, shared CSV parser, LLM abstraction, WooCommerce + Generic connectors, AI generation, internal links, approve/publish/verify/rollback, dashboard APIs, estimates/projections), the full UI (#18–#22 + #25 dashboard card + #24 bulk/settings), BullMQ queue/batch layer (#23), housekeeping (#24.5/#24.6), hardening (#26), operator docs/rotation (#27), deployment (#28) and root re-structure (#28.7) are implemented.
 
 > **Database migrations (layout since Prompt #28.6):** Prisma schema, migrations and seed live in `api/prisma/`. From `apps/`, run `cd api && npx prisma migrate deploy` before starting the API, worker, or dev scripts. The API and worker log a clear startup error when migrations are pending, and `GET /health` reports `503 degraded` with `checks.migrations.status: "pending"`. In production the one-shot `migrate` compose service runs `npx prisma migrate deploy --schema prisma/schema.prisma` from `/app/api` before api/worker start.
 
@@ -96,11 +96,11 @@ Run all commands from the project root `apps/`:
 
 ## Last completed task
 
-Prompt #28.7 (`5a7e14f`) — made `apps/` the project root (`api` backend, `web` frontend): moved all project files under `apps/`, re-rooted workspaces/tsconfig/Next.js/Docker/compose/scripts/tests/docs, set explicit Compose project names, verified with 3× identical API+web suites, typecheck/lint/next build/secret-scan/deploy-config/compose build and running local servers. No live deployment or image push.
+Prompt #29 — sheet upload, link cleaning and batch plan: added `ProcessingList`/`ListEntry`/`ListBatch`/`Site.linkCleaningRules` (migration `20261226120000_sheet_upload_and_batch_plan`), upload route + import-list job on the existing fetch queue, resumable worker phases (catalog index, local matching, local link cleaning, planning), full lists API (`GET /api/lists`, detail/progress, entries, report.csv, settings, replan, delete), and UI (`SheetUploadDialog`, `/lists`, `/lists/[id]`, sidebar Lists). Docs updated; reserved PROGRESS rows 29–31 renumbered to 33–35 (DECISIONS 78–81). No live writes or LLM calls.
 
 ## Next prompt
 
-**Prompt #29 — More platforms.** Wait for the user's full prompt text; do not guess or implement ahead of it. Consult `docs/BATCH_REPORT.md` for the batch outcome.
+**Prompt #33+ — More platforms.** Wait for the user's full prompt text; do not guess or implement ahead of it. Consult `docs/BATCH_REPORT.md` for the batch outcome.
 
 ## Safety rules (standing)
 
@@ -135,7 +135,7 @@ GENERIC sites have no API: reads come from imported items; writes go to a config
 
 ## Open problems
 
-- #29–#31 are TODO (More platforms).
+- #33–#35 are TODO (More platforms); #29–#31 were renumbered when Prompt #29 took the sheet-upload slot.
 - `pg_dump`/`pg_restore` are not installed locally, so the backup/restore cycle test prints `SKIP`; refusal guards are verified.
 - `npm audit` high/critical findings are documented in `docs/SAFETY_AUDIT.md` without auto-upgrading (major-version migrations pending).
 - Prompt #6 alt-text write side effect (description auto-updated) is handled by preserving the original description; public alt was not visible due to LiteSpeed caching.

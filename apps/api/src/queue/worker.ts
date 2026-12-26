@@ -259,6 +259,12 @@ async function handlePublish(payload: JobPayload, services: WorkerServices) {
 export async function processJob(job: Job<JobPayload>, services: WorkerServices = defaultServices): Promise<any> {
   const payload = job.data;
   const redis = getRedis();
+
+  if (payload.listId) {
+    const { runImportList } = await import("../services/processingList.js");
+    return runImportList(payload.listId ?? payload.batchId);
+  }
+
   const settings = await getSettings();
 
   const runnable = await ensureBatchRunnable(job, payload.batchId);

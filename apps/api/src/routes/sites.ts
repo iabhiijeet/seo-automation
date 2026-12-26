@@ -40,6 +40,7 @@ const siteCreateSchema = z.object({
   allowImageAltWrite: z.boolean().optional(),
   webhookUrl: z.string().url("webhookUrl must be a valid URL").nullable().optional(),
   webhookSecret: z.string().max(256, "webhookSecret is too long").nullable().optional(),
+  linkCleaningRules: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 const siteUpdateSchema = z.object({
@@ -54,6 +55,7 @@ const siteUpdateSchema = z.object({
   allowImageAltWrite: z.boolean().optional(),
   webhookUrl: z.string().url("webhookUrl must be a valid URL").nullable().optional(),
   webhookSecret: z.string().max(256, "webhookSecret is too long").nullable().optional(),
+  linkCleaningRules: z.record(z.string(), z.unknown()).nullable().optional(),
 });
 
 const DEFAULT_SEO_PLUGIN_BY_PLATFORM: Record<string, string> = {
@@ -169,6 +171,7 @@ const siteSelect = {
   status: true,
   allowImageAltWrite: true,
   webhookUrl: true,
+  linkCleaningRules: true,
   encryptedCredentials: true,
   createdAt: true,
   updatedAt: true,
@@ -188,7 +191,7 @@ export async function createSiteHandler(req: Request, res: Response) {
     });
   }
 
-  const { name, baseUrl, platform, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials, allowImageAltWrite, webhookUrl, webhookSecret } =
+  const { name, baseUrl, platform, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials, allowImageAltWrite, webhookUrl, webhookSecret, linkCleaningRules } =
     parseResult.data;
 
   let normalizedBaseUrl: string;
@@ -243,6 +246,7 @@ export async function createSiteHandler(req: Request, res: Response) {
       encryptedCredentials,
       allowImageAltWrite: allowImageAltWrite ?? false,
       webhookUrl: webhookUrl ?? null,
+      linkCleaningRules: (linkCleaningRules ?? null) as any,
       ...(webhookSecret ? { webhookSecretEnc: encryptJson(webhookSecret) } : {}),
     },
     select: siteSelect,
@@ -341,7 +345,7 @@ export async function updateSiteHandler(req: Request, res: Response) {
     });
   }
 
-  const { name, baseUrl, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials, allowImageAltWrite, webhookUrl, webhookSecret } =
+  const { name, baseUrl, seoPlugin, rateLimitPerMin, concurrency, brandVoice, status, credentials, allowImageAltWrite, webhookUrl, webhookSecret, linkCleaningRules } =
     parseResult.data;
 
   const existing = await prisma.site.findFirst({
@@ -414,6 +418,10 @@ export async function updateSiteHandler(req: Request, res: Response) {
   if (webhookSecret !== undefined) {
     changedFields.push("webhookSecret");
     updateData.webhookSecretEnc = webhookSecret ? encryptJson(webhookSecret) : null;
+  }
+  if (linkCleaningRules !== undefined) {
+    changedFields.push("linkCleaningRules");
+    updateData.linkCleaningRules = linkCleaningRules;
   }
 
   if (credentials !== undefined) {

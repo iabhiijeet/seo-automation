@@ -6,6 +6,7 @@ export type JobPayload = {
   itemId: string;
   siteId: string;
   step: QueueName;
+  listId?: string;
 };
 
 // Cache Queue instances on globalThis so vi.resetModules() in tests reuses the

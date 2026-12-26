@@ -62,6 +62,16 @@ import {
   queuesStatusHandler,
 } from "./routes/batches";
 import { getSettingsHandler, patchSettingsHandler } from "./routes/settings";
+import {
+  createListHandler,
+  listListsHandler,
+  getListHandler,
+  listEntriesHandler,
+  reportCsvHandler,
+  patchListSettingsHandler,
+  replanHandler,
+  deleteListHandler,
+} from "./routes/lists";
 
 export function createApp(): Application {
   const app = express() as unknown as Application & { use: (arg: any) => void };
@@ -157,6 +167,16 @@ export function createApp(): Application {
   // Settings (Prompt #24 backend support)
   app.get("/api/settings", getSettingsHandler as any);
   app.patch("/api/settings", patchSettingsHandler as any);
+
+  // Processing lists (Prompt #29)
+  app.post("/api/sites/:id/lists", createListHandler as any);
+  app.get("/api/lists", listListsHandler as any);
+  app.get("/api/lists/:id", getListHandler as any);
+  app.get("/api/lists/:id/entries", listEntriesHandler as any);
+  app.get("/api/lists/:id/report.csv", reportCsvHandler as any);
+  app.patch("/api/lists/:id/settings", patchListSettingsHandler as any);
+  app.post("/api/lists/:id/replan", replanHandler as any);
+  app.delete("/api/lists/:id", deleteListHandler as any);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

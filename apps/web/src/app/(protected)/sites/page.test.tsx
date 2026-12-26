@@ -9,6 +9,7 @@ vi.mock("@/lib/api", () => ({
     post: vi.fn(),
     patch: vi.fn(),
     del: vi.fn(),
+    listSites: vi.fn(),
   },
   ApiError: class ApiError extends Error {
     status: number;
@@ -59,6 +60,7 @@ describe("SitesPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     (api.get as any).mockResolvedValue(sites);
+    (api as any).listSites.mockResolvedValue(sites);
     (api.post as any).mockResolvedValue({
       ok: true,
       capabilitiesDetail: [
