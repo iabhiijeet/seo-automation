@@ -94,13 +94,18 @@ Run all commands from the project root `apps/`:
 - Latest totals: **API 358 passed | 2 skipped (360), 33 test files**; **web 67 passed (67), 12 test files** (3 consecutive identical runs, zero timeouts). The 2 skipped API tests are gated live tests (`LIVE_WOO_TEST=1`, `LLM_LIVE_TEST=1`).
 - Checks: `npm run typecheck --workspaces && npm run lint --workspaces && npm run build -w web`.
 
+### Prompt #30.6 results (pilot quality run — real LLM, three products)
+
+- Ran `GenerationService` with `LLM_LIVE_TEST=1` against `openai/gpt-4o-mini` on three imported PENDING items (`186782` FOOD, `186740` TREAT, `186717` closest-to-medicine/supplement because no medicine/supplement exists in the 22-item imported pool). No `ProcessingList`/`ListBatch` or `ItemLinkTarget` rows exist locally, so there was no literal "list batch 0" and 0 RESOLVED link candidates. Read-only connector snapshot fetch for `186717` (`GET /wp-json/wc/v3/products/186717` → 200, original snapshot stored). No live site writes, no approvals/edits/publishes, `ALLOW_LIVE_PUBLISH` unset, key never printed, `.env` unchanged.
+- **0 successful generations; all 3 items `FAILED` with safe reason.** Hard cap respected: 3 retries on the local `LLM_BASE_URL` double-`/v1` 404 config error (command-process override `LLM_BASE_URL=https://api.openai.com` only), then 3 retries on real responses that failed `aiGenerationOutputSchema` (`Required, Required, Required`, `Expected string, received array`). No auth/quota error occurred; stopped at cap. `docs/PILOT_QUALITY_REPORT.md` records full model inputs, exact errors, per-product checklists (N/A — no output), local cost `$0` (0 tokens logged; provider billing for 7 real responses unknown), `LlmCall` latencies, human-reviewer questions, and `getProjection` result `insufficient_data` (0 samples, 5 needed, 19 PENDING remaining). Docs only commit; no code changes.
+
 ## Last completed task
 
-Prompt #29 — sheet upload, link cleaning and batch plan: added `ProcessingList`/`ListEntry`/`ListBatch`/`Site.linkCleaningRules` (migration `20261226120000_sheet_upload_and_batch_plan`), upload route + import-list job on the existing fetch queue, resumable worker phases (catalog index, local matching, local link cleaning, planning), full lists API (`GET /api/lists`, detail/progress, entries, report.csv, settings, replan, delete), and UI (`SheetUploadDialog`, `/lists`, `/lists/[id]`, sidebar Lists). Docs updated; reserved PROGRESS rows 29–31 renumbered to 33–35 (DECISIONS 78–81). No live writes or LLM calls.
+Prompt #30.6 — real-LLM pilot quality run: three imported products attempted with `LLM_LIVE_TEST=1` and hard cap 3 generations + 3 retries; 0 schema-valid generations (all three `FAILED` with safe reason). Root causes documented in `docs/PILOT_QUALITY_REPORT.md`: local `.env` `LLM_BASE_URL` ends in `/v1` (provider appends `/v1/chat/completions`), and the generation prompt/provider do not send the schema or `response_format` to the model. No live writes, approvals or publishes; docs-only commit. Prompt #29 remained the last code-bearing task (sheet upload, link cleaning and batch plan).
 
 ## Next prompt
 
-**Prompt #33+ — More platforms.** Wait for the user's full prompt text; do not guess or implement ahead of it. Consult `docs/BATCH_REPORT.md` for the batch outcome.
+**Prompt #33+ — More platforms.** Wait for the user's full prompt text; do not guess or implement ahead of it. Consult `docs/BATCH_REPORT.md` for the batch outcome and `docs/PILOT_QUALITY_REPORT.md` before any further real-LLM spend.
 
 ## Safety rules (standing)
 
@@ -125,9 +130,9 @@ Do not enable live writes until you have reviewed this. The app refuses to write
 
 **Bulk publish checklist:** start the worker (`npm run start:worker -w api`, or `docker compose -f docker-compose.prod.yml up -d worker`), check `GET /api/queues/status` shows `hasActiveWorker: true`, then `POST /api/batches` with `step: PUBLISH` and a small `maxItems`. Watch `GET /api/batches/:id`; pause/resume/cancel if needed. Conflicts appear as SKIPPED with a diff reason — the batch never forces.
 
-## Live-generation step (deferred)
+## Live-generation step
 
-The #14 live generation with a real LLM is DEFERRED and must be run manually by the user. Nothing in code performs a live LLM call by default (`LLM_PROVIDER=mock`, `LLM_LIVE_TEST` unset).
+Nothing in code performs a live LLM call by default (`LLM_PROVIDER` configured to `openai` in local `.env`, `LLM_LIVE_TEST` unset). Prompt #30.6 attempted three real `openai/gpt-4o-mini` generations with `LLM_LIVE_TEST=1`; all three failed local JSON schema validation and ended `FAILED`. See `docs/PILOT_QUALITY_REPORT.md` before any further real-LLM spend; switch `LLM_PROVIDER` to `mock` in `.env` to stop spend.
 
 ## Generic connector: import/export (Prompt #17)
 
@@ -135,6 +140,8 @@ GENERIC sites have no API: reads come from imported items; writes go to a config
 
 ## Open problems
 
+- Prompt #30.6 produced 0 schema-valid generations: `apps/api/src/ai/templates.ts` says "matching the provided schema" but no schema or `response_format` is sent by `OpenAICompatibleProvider`; `withResilience`'s repair retry is unreachable because the provider throws `LLMError` before returning text. Local `.env` `LLM_BASE_URL` also duplicates `/v1`. Fixing the generation-layer contract belongs to Prompt #13/#14 scope; do not retry the live run until fixed and `LLM_BASE_URL` corrected by the user.
+- Local DB has no `ProcessingList`/`ListBatch` rows and 0 `ItemLinkTarget` rows (no pilot sheet uploaded), and no medicine/supplement product among the 22 PENDING items; upload a pilot sheet through Prompt #29 before evaluating link placement or medicine human-review flags.
 - #33–#35 are TODO (More platforms); #29–#31 were renumbered when Prompt #29 took the sheet-upload slot.
 - `pg_dump`/`pg_restore` are not installed locally, so the backup/restore cycle test prints `SKIP`; refusal guards are verified.
 - `npm audit` high/critical findings are documented in `docs/SAFETY_AUDIT.md` without auto-upgrading (major-version migrations pending).

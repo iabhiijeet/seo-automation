@@ -45,6 +45,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #29 | Sheet upload, link cleaning and batch plan | DONE | [29-sheet-upload-and-batch-plan.md](prompts/29-sheet-upload-and-batch-plan.md) |
 | #30 | Guided batch runner | DONE | [30-guided-batch-runner.md](prompts/30-guided-batch-runner.md) |
 | #30.5 | Go-live readiness check | DONE | [30.5-go-live-readiness-check.md](prompts/30.5-go-live-readiness-check.md) |
+| #30.6 | Pilot quality run (real LLM, three products) | DONE | [30.6-pilot-quality-run.md](prompts/30.6-pilot-quality-run.md) |
 | #33 | More platforms | TODO | — |
 | #34 | More platforms | TODO | — |
 | #35 | More platforms | TODO | — |
