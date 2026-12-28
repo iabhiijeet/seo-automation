@@ -44,4 +44,7 @@ Index of prompts. Prompt files live in `docs/prompts/`; reconstructed summaries 
 | #28.8 | Remove `packages/shared` and configure Vercel + Render split deploy | DONE | [28.8-split-deploy-remove-shared.md](prompts/28.8-split-deploy-remove-shared.md) |
 | #29 | Sheet upload, link cleaning and batch plan | DONE | [29-sheet-upload-and-batch-plan.md](prompts/29-sheet-upload-and-batch-plan.md) |
 | #30 | Guided batch runner | DONE | [30-guided-batch-runner.md](prompts/30-guided-batch-runner.md) |
-| #31 | More platforms | TODO | — |
+| #30.5 | Go-live readiness check | DONE | [30.5-go-live-readiness-check.md](prompts/30.5-go-live-readiness-check.md) |
+| #33 | More platforms | TODO | — |
+| #34 | More platforms | TODO | — |
+| #35 | More platforms | TODO | — |

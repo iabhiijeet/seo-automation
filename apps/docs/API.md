@@ -630,3 +630,12 @@ All routes require auth, are workspace scoped, and use the standard CSRF rule (`
 - `PATCH /api/items/:id/links/:linkId` remains the way to include or exclude a single link.
 
 Worker phases for an import-list job (resumable by saved cursor/phase): `indexing` (listing import, 100 per page, only when the published catalog is missing or older than `catalogFreshnessHours`, default 24 h), `matching` (local match by slug and permalink path), `cleaning` (local link cleaning and `ItemLinkTarget` upsert, no per-row or per-link site calls), `planning` (pilot + batches), then status `READY` with a summary in `totals`.
+
+## Guided batch runner (Prompt #30)
+
+- `GET /api/lists/:id/batches` — returns `{ batches, gates }`. Each planned batch includes `size`, per-step counts (`fetched`, `generated`, `flaggedForReview`, `approved`, `rejected`, `published`, `failed`), `costSoFar`, `sample` (random review sample plus all flagged items), `stepBatches` and `gate` (`locked`, exact `missing` reasons, review counts, `failureRatePct`, `reviewConfirmed`/`reviewedAt`/`reviewedBy`).
+- `POST /api/lists/:id/batches/:number/confirm` — records the explicit "I reviewed this batch" confirmation in `AuditLog` (`list.batch.reviewed`) with the user and time.
+- `POST /api/lists/:id/pause` — pauses all active (`QUEUED`/`RUNNING`/`PAUSED`) batches of the list.
+- `POST /api/batches` accepts `{ listId, listBatchNumber, step }` (plus `siteId`/`dryRun`/`maxItems`) and resolves the exact `ListEntry` items for that planned batch. **409** with the exact missing reasons if the planned batch gate is locked. No `skipGates`/`force` parameter exists; the existing eligibility, cost cap, circuit breaker, `APPROVED`-only and `ALLOW_LIVE_PUBLISH` guards still apply.
+- `GET /api/items` and the review queue accept `listId` and `listBatchNumber` filters.
+- Gate defaults (configurable per list via `PATCH /api/lists/:id/settings` `gates`): pilot batch 100% review sample, later batches 20% with a minimum of 10 items, ALL flagged items, failure rate below 20%, and explicit review confirmation before the next batch unlocks. The wizard never auto-approves or auto-publishes; publishing remains on the Review/Publishing screens with dry run and confirmation.
