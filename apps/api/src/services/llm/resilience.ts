@@ -1,6 +1,9 @@
+import { z } from "zod";
 import { LLMProvider, LLMRequest, LLMResponse } from "./types";
 import { LLMError } from "./errors";
 import { prisma } from "../../lib/db";
+import { exampleFromZod, zodToJsonSchema } from "../../ai/schemaContract";
+import { scrubSecrets, toDebugOutput } from "./redact";
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -40,30 +43,60 @@ class ConcurrencyLimiter {
   }
 }
 
-function stripCodeFences(text: string): string {
+export function stripCodeFences(text: string): string {
   const trimmed = text.trim();
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/);
+  const fenceMatch = trimmed.match(/^```(?:json)?\s*\n?([\s\S]*?)\n?```\s*$/);
   if (fenceMatch) return fenceMatch[1].trim();
   return trimmed;
 }
 
-function validateJsonSchema(
+/** The single place where raw provider text is parsed and checked against the zod schema. */
+export function validateStructuredText(
   text: string,
-  schema: any
-): { success: boolean; parsed?: unknown; error?: string } {
+  schema: z.ZodType<any, any>
+): { success: boolean; parsed?: unknown; errors: string[] } {
   try {
     const cleaned = stripCodeFences(text);
     const result = schema.safeParse(JSON.parse(cleaned));
     if (!result.success) {
-      return { success: false, error: result.error.errors.map((e: any) => e.message).join(", ") };
+      return {
+        success: false,
+        errors: result.error.errors.map((e) => `${e.path.join(".") || "(root)"}: ${e.message}`),
+      };
     }
-    return { success: true, parsed: result.data };
+    return { success: true, parsed: result.data, errors: [] };
   } catch (err) {
     return {
       success: false,
-      error: err instanceof Error ? err.message : String(err),
+      errors: [`(root): ${err instanceof Error ? err.message : String(err)}`],
     };
   }
+}
+
+function buildRepairPrompt(req: LLMRequest, errors: string[], previousText: string): string {
+  const schemaJson = JSON.stringify(zodToJsonSchema(req.jsonSchema!), null, 2);
+  const exampleJson = JSON.stringify(exampleFromZod(req.jsonSchema!), null, 2);
+  return [
+    "Your previous output failed schema validation.",
+    "Exact validation errors (field path: message):",
+    ...errors.map((e) => `- ${e}`),
+    "",
+    "Previous output:",
+    scrubSecrets(previousText).slice(0, 20 * 1024),
+    "",
+    "JSON Schema (return ONLY a JSON object with exactly these keys):",
+    schemaJson,
+    "",
+    "Concrete example:",
+    exampleJson,
+    "",
+    "Return ONLY the corrected JSON object now (no code fences, no commentary).",
+  ].join("\n");
+}
+
+function safeReason(errors: string[], prefix: string): string {
+  // Zod messages are schema-defined, but JSON.parse SyntaxError text can quote raw model output.
+  return scrubSecrets(`${prefix}: ${errors.slice(0, 8).join("; ")}`).slice(0, 1500);
 }
 
 async function logCall(
@@ -113,39 +146,56 @@ export function withResilience(
           try {
             const res = await withTimeout(provider.generate(req), req.timeoutMs ?? 30000);
 
-            // JSON schema validation
             if (req.jsonSchema) {
-              const validation = validateJsonSchema(res.text, req.jsonSchema);
+              const validation = validateStructuredText(res.text, req.jsonSchema);
               if (!validation.success) {
-                // Repair retry: once with validation error appended to prompt
+                // Count the initial (invalid) call, then make exactly one repair attempt.
+                await logCall(
+                  provider.name,
+                  model,
+                  req.purpose,
+                  res.usage.inputTokens,
+                  res.usage.outputTokens,
+                  res.latencyMs,
+                  false,
+                  "json_validation"
+                );
+
                 const repairReq: LLMRequest = {
                   ...req,
-                  system: req.system ? `${req.system}\n\n` : "",
-                  prompt: `${req.prompt}\n\nPrevious output failed validation: ${validation.error}. Return only valid JSON matching the schema.`,
-                  jsonSchema: req.jsonSchema,
+                  prompt: buildRepairPrompt(req, validation.errors, res.text),
                 };
+                const repairStart = Date.now();
+                let repaired: LLMResponse;
                 try {
-                  const repaired = await withTimeout(
-                    provider.generate(repairReq),
-                    req.timeoutMs ?? 30000
+                  repaired = await withTimeout(provider.generate(repairReq), req.timeoutMs ?? 30000);
+                } catch (repairErr) {
+                  await logCall(
+                    provider.name,
+                    model,
+                    req.purpose,
+                    0,
+                    0,
+                    Date.now() - repairStart,
+                    false,
+                    String((repairErr as any)?.statusCode ?? 0)
                   );
-                  const repairValidation = validateJsonSchema(repaired.text, req.jsonSchema);
-                  if (!repairValidation.success) {
-                    await logCall(
-                      provider.name,
-                      model,
-                      req.purpose,
-                      res.usage.inputTokens,
-                      res.usage.outputTokens,
-                      res.latencyMs,
-                      false,
-                      "json_validation"
-                    );
-                    throw new LLMError(
-                      `JSON validation failed after repair attempt: ${repairValidation.error}`,
-                      { retryable: false, statusCode: 422 }
-                    );
-                  }
+                  const message = repairErr instanceof Error ? repairErr.message : String(repairErr);
+                  const reason = safeReason(validation.errors, "JSON validation failed after repair attempt");
+                  throw new LLMError(`${reason} (repair error: ${scrubSecrets(message).slice(0, 200)})`, {
+                    retryable: false,
+                    statusCode: 422,
+                    debugOutput: toDebugOutput(res.text),
+                    validationErrors: validation.errors,
+                    usage: { inputTokens: res.usage.inputTokens, outputTokens: res.usage.outputTokens },
+                    provider: provider.name,
+                    model,
+                    loggedToDb: true,
+                  });
+                }
+
+                const repairValidation = validateStructuredText(repaired.text, req.jsonSchema);
+                if (!repairValidation.success) {
                   await logCall(
                     provider.name,
                     model,
@@ -153,32 +203,46 @@ export function withResilience(
                     repaired.usage.inputTokens,
                     repaired.usage.outputTokens,
                     repaired.latencyMs,
-                    true
-                  );
-                  return {
-                    ...repaired,
-                    parsed: repairValidation.parsed,
-                    latencyMs: Date.now() - start,
-                  };
-                } catch (repairErr) {
-                  if (repairErr instanceof LLMError && !repairErr.retryable) {
-                    throw repairErr;
-                  }
-                  await logCall(
-                    provider.name,
-                    model,
-                    req.purpose,
-                    res.usage.inputTokens,
-                    res.usage.outputTokens,
-                    res.latencyMs,
                     false,
                     "json_validation"
                   );
                   throw new LLMError(
-                    `JSON validation failed after repair attempt: ${repairErr instanceof Error ? repairErr.message : String(repairErr)}`,
-                    { retryable: false, statusCode: 422 }
+                    safeReason([...validation.errors, ...repairValidation.errors], "JSON validation failed after repair attempt"),
+                    {
+                      retryable: false,
+                      statusCode: 422,
+                      debugOutput: toDebugOutput(repaired.text),
+                      validationErrors: repairValidation.errors,
+                      usage: {
+                        inputTokens: res.usage.inputTokens + repaired.usage.inputTokens,
+                        outputTokens: res.usage.outputTokens + repaired.usage.outputTokens,
+                      },
+                      provider: provider.name,
+                      model,
+                      loggedToDb: true,
+                    }
                   );
                 }
+
+                await logCall(
+                  provider.name,
+                  model,
+                  req.purpose,
+                  repaired.usage.inputTokens,
+                  repaired.usage.outputTokens,
+                  repaired.latencyMs,
+                  true
+                );
+                return {
+                  ...repaired,
+                  parsed: repairValidation.parsed,
+                  // Count both the initial call and the repair call in tokens / cost.
+                  usage: {
+                    inputTokens: res.usage.inputTokens + repaired.usage.inputTokens,
+                    outputTokens: res.usage.outputTokens + repaired.usage.outputTokens,
+                  },
+                  latencyMs: Date.now() - start,
+                };
               }
               res.parsed = validation.parsed;
             }
@@ -197,23 +261,25 @@ export function withResilience(
             lastError = err;
 
             const code = err instanceof LLMError ? err.statusCode : undefined;
-            await logCall(
-              provider.name,
-              model,
-              req.purpose,
-              0,
-              0,
-              Date.now() - start,
-              false,
-              String(code ?? 0)
-            );
+            if (!(err instanceof LLMError && err.loggedToDb)) {
+              await logCall(
+                provider.name,
+                model,
+                req.purpose,
+                0,
+                0,
+                Date.now() - start,
+                false,
+                String(code ?? 0)
+              );
+            }
 
             if (err instanceof LLMError && !err.retryable) {
               throw err;
             }
 
             if (attempt === maxRetries) {
-              throw err instanceof LLMError ? err : new LLMError(String(err), { retryable: true });
+              throw err instanceof LLMError ? err : new LLMError(scrubSecrets(String(err)), { retryable: true });
             }
 
             const backoffMs = Math.min(100 * 2 ** attempt, 5000) + Math.floor(Math.random() * 200);
@@ -221,7 +287,7 @@ export function withResilience(
           }
         }
 
-        throw lastError instanceof LLMError ? lastError : new LLMError(String(lastError), { retryable: true });
+        throw lastError instanceof LLMError ? lastError : new LLMError(scrubSecrets(String(lastError)), { retryable: true });
       });
     },
   };

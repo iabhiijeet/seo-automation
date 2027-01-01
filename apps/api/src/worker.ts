@@ -5,6 +5,7 @@ import { closeQueues } from "./queue/queues";
 import { closeRedis } from "./queue/redis";
 import { prisma } from "./lib/db";
 import { checkPendingMigrations, formatMigrationError } from "./services/migrations";
+import { logStartupLlmEndpoint } from "./services/llm";
 
 async function main() {
   // Validate env (fail-fast) but allow missing REDIS_URL to be reported clearly.
@@ -14,6 +15,7 @@ async function main() {
     process.exit(1);
   }
 
+  logStartupLlmEndpoint();
   const migrationCheck = await checkPendingMigrations();
   if (!migrationCheck.ok) {
     logger.error(

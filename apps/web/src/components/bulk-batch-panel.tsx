@@ -100,7 +100,7 @@ export function BulkBatchPanel({ siteId, ids, steps, label = "Queue batch", onCr
           <div className="text-xs font-medium">Dry run — no jobs created</div>
           <div>Eligible: <span className="font-medium">{preview.eligible}</span> out of {ids.length}</div>
           <div>Skipped: {Object.entries(preview.skipped).map(([k, v]) => `${k}: ${v}`).join(", ") || "none"}</div>
-          <div>Estimated cost: {preview.costUnknown ? "unknown for this model" : `$${(preview.costEstimate ?? 0).toFixed(4)}`}</div>
+          <div>Estimated cost: {preview.costUnknown || preview.costEstimate == null ? "unknown for this model" : `$${preview.costEstimate.toFixed(4)}`}</div>
           <div className="mt-1">
             <Label>Confirm: type <span className="font-mono">{eligible}</span> to queue these jobs</Label>
             <Input

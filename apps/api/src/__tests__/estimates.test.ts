@@ -5,6 +5,7 @@ import { prisma } from "../lib/db";
 import { hashPassword } from "../lib/auth";
 import { _resetEnvForTest } from "../config/env";
 import { getGenerationStats, percentile, summarize } from "../services/estimates";
+import { estimateCost } from "../ai/cost";
 import { createBatch } from "../queue/batches";
 
 const app = createApp();
@@ -277,6 +278,27 @@ describe("GET /api/sites/:id/projection", () => {
     expect(res.body.samplesUsed).toBe(5);
     expect(res.body.estimate).toBeNull();
     expect(res.body.message).toContain("price table");
+  });
+
+  it("reports unknown (never $0) cost in GENERATE batch dry runs for unpriced models", async () => {
+    process.env.LLM_PROVIDER = "openai";
+    process.env.LLM_MODEL = "priced-away-model";
+    const { workspaceId } = await createUser();
+    const site = await createSite(workspaceId);
+    await createItem(site.id, "pending-1");
+    for (let i = 0; i < 5; i++) {
+      const item = await createItem(site.id, `sample-${i}`, "AWAITING_APPROVAL");
+      await createGeneratedSample(item.id, { provider: "openai", model: "priced-away-model" });
+    }
+
+    const dry = await createBatch(workspaceId, { siteId: site.id, step: "GENERATE", dryRun: true });
+    expect(dry.dryRun).toBe(true);
+    if (!dry.dryRun) throw new Error("expected dry run");
+    expect(dry.costEstimate).toBeNull();
+    expect(dry.costUnknown).toBe(true);
+    expect(dry.projection?.status).toBe("cost_unknown");
+    expect(dry.projection?.estimate).toBeNull();
+    expect(estimateCost("openai", "priced-away-model", 1000, 1000)).toBeNull();
   });
 
   it("enforces auth and workspace isolation", async () => {

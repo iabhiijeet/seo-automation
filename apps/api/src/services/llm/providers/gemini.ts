@@ -1,15 +1,10 @@
 import { LLMProvider, LLMRequest, LLMResponse, LLMProviderConfig } from "../types";
 import { LLMError, classifyHttpError } from "../errors";
+import { scrubSecrets } from "../redact";
+import { stripJsonSchemaExtras, zodToJsonSchema } from "../../../ai/schemaContract";
 
 function countTokens(text: string): number {
   return Math.ceil(text.length / 4);
-}
-
-function stripCodeFences(text: string): string {
-  const trimmed = text.trim();
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/);
-  if (fenceMatch) return fenceMatch[1].trim();
-  return trimmed;
 }
 
 interface GeminiPart {
@@ -58,13 +53,16 @@ export class GeminiProvider implements LLMProvider {
         }
       }
 
-      const body: any = {
-        contents,
-        generationConfig: {
-          temperature: req.temperature ?? 0.7,
-          maxOutputTokens: req.maxTokens,
-        },
+      const generationConfig: any = {
+        temperature: req.temperature ?? 0.7,
+        maxOutputTokens: req.maxTokens,
       };
+      if (req.jsonSchema) {
+        generationConfig.responseMimeType = "application/json";
+        generationConfig.responseSchema = stripJsonSchemaExtras(zodToJsonSchema(req.jsonSchema));
+      }
+
+      const body: any = { contents, generationConfig };
 
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent?key=${this.apiKey}`,
@@ -85,31 +83,18 @@ export class GeminiProvider implements LLMProvider {
           // ignore
         }
         throw new LLMError(
-          `Gemini API error (${res.status}): ${errorBody.slice(0, 200)}`,
+          `Gemini API error (${res.status}): ${scrubSecrets(errorBody).slice(0, 200)}`,
           { retryable, statusCode: res.status }
         );
       }
 
       const data = await res.json();
+      // Return raw text even when invalid JSON / schema-invalid; validation is centralized.
       const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-
-      let parsed: unknown;
-      if (req.jsonSchema) {
-        const cleaned = stripCodeFences(text);
-        const result = req.jsonSchema.safeParse(JSON.parse(cleaned));
-        if (!result.success) {
-          throw new LLMError(
-            `JSON validation failed: ${result.error.errors.map((e) => e.message).join(", ")}`,
-            { retryable: true }
-          );
-        }
-        parsed = result.data;
-      }
 
       const usage = data.usageMetadata ?? {};
       return {
         text,
-        parsed,
         usage: {
           inputTokens: usage.promptTokenCount ?? countTokens(req.prompt + (req.system ?? "")),
           outputTokens: usage.candidatesTokenCount ?? countTokens(text),
@@ -117,6 +102,7 @@ export class GeminiProvider implements LLMProvider {
         model: this.model,
         provider: this.name,
         latencyMs: 0,
+        format: req.jsonSchema ? "responseSchema" : undefined,
       };
     } catch (err) {
       if (err instanceof LLMError) throw err;
@@ -127,10 +113,10 @@ export class GeminiProvider implements LLMProvider {
           cause: err as Error,
         });
       }
-      throw new LLMError(
-        err instanceof Error ? err.message : String(err),
-        { retryable: true, cause: err as Error }
-      );
+      throw new LLMError(scrubSecrets(err instanceof Error ? err.message : String(err)), {
+        retryable: true,
+        cause: err as Error,
+      });
     } finally {
       clearTimeout(timeoutId);
     }

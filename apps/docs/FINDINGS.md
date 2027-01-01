@@ -46,3 +46,15 @@ API and platform findings for SiteSEO Automator. Every claim about an external A
 - Auth flow per platform for write operations (WooCommerce consumer key/secret verified for read + write; Shopify access token untested).
 - Whether target sites expose CORS or require server-to-server calls only.
 - Approach B (`POST /rankmath/v1/updateMeta`) not tested — skipped because Approach A succeeded.
+
+## Prompt #30.65 — Generation contract fix (mock/fake-HTTP verified, no live LLM)
+
+- **Verified (tests):** OpenAI-compatible structured output request carries `response_format.type = "json_schema"` with a strict schema derived from `aiGenerationOutputSchema` (`additionalProperties:false`, required keys). On HTTP 400 with an "unsupported/invalid response_format" message the provider falls back once per provider+model to `json_object`; `LLM_JSON_MODE=json_object` forces `json_object`. Anthropic uses a forced tool (`tool_choice` + `input_schema`); Gemini uses `responseMimeType: application/json` + `responseSchema`. (Mock/fake HTTP server only.)
+- **Verified (tests):** Invalid model JSON (missing required fields, wrong `imageAlt` array type, code fences/extra keys) triggers exactly one repair attempt containing field-path validation errors, the scrubbed previous output, schema and example; repair success aggregates tokens/cost across both calls. Repair failure marks `GeneratedContent` INVALID / item FAILED with safe reason and stores scrubbed debug output (<=20 KB) + validation errors; canary secrets are redacted from stored issues/errors/logs.
+- **Verified (tests/code):** `LLM_BASE_URL` normalization strips trailing slash and a trailing `/v1` (accepted forms: base, base/, base/v1, base/v1/). Startup logs the final endpoint path once without credentials.
+- **Not live-verified:** real provider acceptance of the exact `json_schema` payload and real repair effectiveness against live model drift. Re-run a small live pilot only with explicit user instruction/spend approval (`LLM_LIVE_TEST=1`).
+
+## Infra note (local test runs)
+
+- Repeated full API suites on the Docker Desktop Postgres VM accumulated dead relation files from `TRUNCATE ... RESTART IDENTITY CASCADE` (observed 15,666 files in `base/24584`, causing TRUNCATE/cleanup stalls and 30s hook timeouts). Manual `CHECKPOINT` reclaimed them to 408 files. `api/src/test/setupCleanup.ts` now runs `CHECKPOINT` after TRUNCATE in the dedicated `*_test` DB to keep file count bounded during repeated serialized runs (single-fork, test DB only).
+

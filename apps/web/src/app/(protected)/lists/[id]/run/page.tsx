@@ -165,7 +165,7 @@ export default function ListRunPage() {
               )}
 
               <div className="text-sm text-muted-foreground">
-                Cost so far: ${batch.costSoFar.toFixed(4)} · Fetched {batch.counts.fetched}/{batch.size} · Generated {batch.counts.generated}/{batch.size} · Flagged {batch.counts.flaggedForReview} · Approved {batch.counts.approved} · Rejected {batch.counts.rejected} · Published {batch.counts.published} · Failed {batch.counts.failed}
+                Cost so far: {batch.costUnknown || batch.costSoFar == null ? "unknown for this model" : `$${batch.costSoFar.toFixed(4)}`} · Fetched {batch.counts.fetched}/{batch.size} · Generated {batch.counts.generated}/{batch.size} · Flagged {batch.counts.flaggedForReview} · Approved {batch.counts.approved} · Rejected {batch.counts.rejected} · Published {batch.counts.published} · Failed {batch.counts.failed}
               </div>
 
               {/* Step 1 Fetch */}
@@ -194,7 +194,7 @@ export default function ListRunPage() {
                 </div>
                 {genDry && (
                   <div className="text-xs space-y-1">
-                    <div>Eligible: {genDry.eligible} · Cost estimate: {genDry.costEstimate ?? "—"} · Cap enforced</div>
+                    <div>Eligible: {genDry.eligible} · Cost estimate: {genDry.costUnknown || genDry.costEstimate == null ? "unknown for this model" : `$${genDry.costEstimate.toFixed(4)}`} · Cap enforced</div>
                     {genDry.skipped && Object.keys(genDry.skipped).length > 0 && (
                       <div>Skipped: {Object.entries(genDry.skipped).map(([k, v]) => `${k}: ${v}`).join(", ")}</div>
                     )}

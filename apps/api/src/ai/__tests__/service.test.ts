@@ -169,7 +169,7 @@ describe("GenerationService", () => {
 
     expect("dryRun" in result).toBe(true);
     if ("dryRun" in result) {
-      expect(result.system).toContain("AI prompt version: 1");
+      expect(result.system).toContain("AI prompt version: 2");
       expect(result.user).toContain("Drools Kitten Food");
       expect(result.links).toEqual([]);
     }

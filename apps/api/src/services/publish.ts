@@ -211,7 +211,7 @@ export async function editContent(opts: {
         errors: validation.errors,
         warnings: validation.warnings,
         unverified: (parsed.data.qa?.unverified ?? []) as string[],
-        costEstimate: (content.issues as any)?.costEstimate ?? 0,
+        costEstimate: (content.issues as any)?.costEstimate ?? null,
       } as any,
       status: validation.passed ? "VALID" : "INVALID",
     },

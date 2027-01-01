@@ -178,7 +178,7 @@ async function handleGenerate(payload: JobPayload, settings: Awaited<ReturnType<
   if (!batch) return { skipped: "batch_not_found" };
   const cap = batch.costCap != null ? Number(batch.costCap) : settings.generateCostCapUsd;
   const spent = await computeBatchSpend(payload.batchId);
-  if (spent > cap) {
+  if (spent != null && spent > cap) {
     await markBatchStopped(payload.batchId, "STOPPED_BY_GUARD", `Cost cap exceeded: $${spent.toFixed(4)} > $${cap.toFixed(4)}`);
     return { skipped: "stopped_by_cost_cap" };
   }
@@ -188,7 +188,7 @@ async function handleGenerate(payload: JobPayload, settings: Awaited<ReturnType<
   return { ok: true, resultStatus: (result as any).status ?? "done" };
 }
 
-export async function computeBatchSpend(batchId: string): Promise<number> {
+export async function computeBatchSpend(batchId: string): Promise<number | null> {
   // sum token cost of generations for items in this batch created after batch createdAt
   const batch = await prisma.batch.findUnique({ where: { id: batchId }, select: { createdAt: true } });
   if (!batch) return 0;
@@ -200,7 +200,11 @@ export async function computeBatchSpend(batchId: string): Promise<number> {
     select: { tokensIn: true, tokensOut: true, provider: true, model: true },
   });
   let sum = 0;
-  for (const g of gens) sum += estimateCost(g.provider, g.model, g.tokensIn ?? 0, g.tokensOut ?? 0);
+  for (const g of gens) {
+    const cost = estimateCost(g.provider, g.model, g.tokensIn ?? 0, g.tokensOut ?? 0);
+    if (cost == null) return null; // unknown price: never report $0
+    sum += cost;
+  }
   return sum;
 }
 

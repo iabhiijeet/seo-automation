@@ -144,7 +144,7 @@ async function estimateGenerateCost(itemCount: number): Promise<{ estimate: numb
   const model = process.env.LLM_MODEL ?? "mock-model";
   // Average tokens from recent successful generations (issues.costEstimate not useful; use token fields).
   const recent = await prisma.generatedContent.findMany({
-    where: { tokensIn: { not: null }, tokensOut: { not: null } },
+    where: { status: { not: "INVALID" }, tokensIn: { not: null }, tokensOut: { not: null } },
     orderBy: { createdAt: "desc" },
     take: 50,
     select: { tokensIn: true, tokensOut: true },
@@ -152,9 +152,8 @@ async function estimateGenerateCost(itemCount: number): Promise<{ estimate: numb
   const avgIn = recent.length ? recent.reduce((a, r) => a + (r.tokensIn ?? 0), 0) / recent.length : 1200;
   const avgOut = recent.length ? recent.reduce((a, r) => a + (r.tokensOut ?? 0), 0) / recent.length : 800;
   const perItem = estimateCost(provider, model, Math.round(avgIn), Math.round(avgOut));
-  // estimateCost returns 0 for unknown models via fallback; detect unknown (non-mock, zero) as unknown.
-  const unknown = provider !== "mock" && perItem === 0;
-  return { estimate: perItem * itemCount, unknown };
+  // estimateCost returns null when the model is missing from the price table.
+  return { estimate: perItem == null ? null : perItem * itemCount, unknown: perItem == null };
 }
 
 export async function createBatch(workspaceId: string, input: BatchCreateInput) {
@@ -236,10 +235,12 @@ export async function createBatch(workspaceId: string, input: BatchCreateInput) 
       siteId: input.siteId!,
       eligible: eligibility.eligibleIds.length,
       skipped: eligibility.skipped,
-      costEstimate: projection?.estimate
-        ? projection.estimate.costUsd.expected
-        : (eligibility.costEstimate ?? null),
-      costUnknown: eligibility.costUnknown ?? false,
+      costEstimate: projection?.status === "cost_unknown"
+        ? null
+        : (projection?.estimate
+          ? projection.estimate.costUsd.expected
+          : (eligibility.costEstimate ?? null)),
+      costUnknown: (eligibility.costUnknown ?? false) || projection?.status === "cost_unknown",
       projection,
       maxItems,
     };

@@ -4,6 +4,7 @@ import { AnthropicProvider } from "./providers/anthropic";
 import { GeminiProvider } from "./providers/gemini";
 import { MockProvider } from "./providers/mock";
 import { withResilience } from "./resilience";
+import { logLlmEndpointOnce } from "./endpoint";
 
 const KEY_REQUIRED_PROVIDERS = ["openai", "openrouter", "groq", "anthropic", "gemini"];
 
@@ -42,7 +43,7 @@ export function createProvider(config: LLMProviderConfig): LLMProvider {
 
 export function getDefaultProvider(): LLMProvider {
   const providerName = (process.env.LLM_PROVIDER as LLMProviderName) ?? "mock";
-  return createProvider({
+  const config = {
     provider: providerName,
     model: process.env.LLM_MODEL ?? "mock-model",
     apiKey: process.env.LLM_API_KEY ?? undefined,
@@ -50,9 +51,20 @@ export function getDefaultProvider(): LLMProvider {
     timeoutMs: process.env.LLM_TIMEOUT_MS ? Number(process.env.LLM_TIMEOUT_MS) : undefined,
     maxRetries: process.env.LLM_MAX_RETRIES ? Number(process.env.LLM_MAX_RETRIES) : undefined,
     maxConcurrency: process.env.LLM_MAX_CONCURRENCY ? Number(process.env.LLM_MAX_CONCURRENCY) : undefined,
+    jsonMode: (process.env.LLM_JSON_MODE as "auto" | "json_schema" | "json_object" | undefined) ?? "auto",
+  };
+  return createProvider(config);
+}
+
+/** Called once at API/worker startup to log the normalized endpoint without credentials. */
+export function logStartupLlmEndpoint(): void {
+  logLlmEndpointOnce({
+    provider: (process.env.LLM_PROVIDER as LLMProviderName) ?? "mock",
+    baseUrl: process.env.LLM_BASE_URL ?? undefined,
+    model: process.env.LLM_MODEL ?? "mock-model",
   });
 }
 
 export { LLMError } from "./errors";
-export type { LLMProvider, LLMRequest, LLMResponse, LLMProviderConfig, LLMProviderName } from "./types";
+export type { LLMProvider, LLMRequest, LLMResponse, LLMProviderConfig, LLMProviderName, JsonMode, StructuredFormat } from "./types";
 export { MockProvider } from "./providers/mock";

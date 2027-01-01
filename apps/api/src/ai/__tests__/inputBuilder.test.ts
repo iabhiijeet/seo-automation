@@ -26,7 +26,7 @@ describe("buildInput", () => {
   it("strips prices, offers, nav/footer, and HTML noise", () => {
     const { system, user } = buildInput(baseItem, baseSite);
 
-    expect(system).toContain("AI prompt version: 1");
+    expect(system).toContain("AI prompt version: 2");
     expect(system).toContain("senior e-commerce SEO strategist");
 
     expect(user).toContain("Name: Drools Ocean Fish Kitten Dry Food");

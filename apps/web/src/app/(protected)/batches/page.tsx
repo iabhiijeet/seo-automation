@@ -197,7 +197,7 @@ export default function BatchesPage() {
               <div className="font-semibold">Dry run — no jobs created</div>
               <div>Eligible: <strong>{dryRunResult.eligible}</strong> (cap {dryRunResult.maxItems})</div>
               <div>Skipped: {Object.entries(dryRunResult.skipped).map(([k, v]) => `${k}: ${v}`).join(", ") || "none"}</div>
-              <div>Estimated cost: {dryRunResult.costUnknown ? "unknown for this model" : `$${dryRunResult.costEstimate?.toFixed(4) ?? "0.0000"}`}</div>
+              <div>Estimated cost: {dryRunResult.costUnknown || dryRunResult.costEstimate == null ? "unknown for this model" : `$${dryRunResult.costEstimate.toFixed(4)}`}</div>
             </div>
           )}
           <div className="flex gap-2">

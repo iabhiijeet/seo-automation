@@ -48,7 +48,7 @@ export interface GenerationResult {
     warnings: string[];
     qa: AiGenerationOutput["qa"];
   };
-  costEstimate: number;
+  costEstimate: number | null;
   generatedContentId: string;
 }
 

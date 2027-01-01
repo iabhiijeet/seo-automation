@@ -1,15 +1,18 @@
-import { LLMProvider, LLMRequest, LLMResponse, LLMProviderConfig } from "../types";
+import { LLMProvider, LLMRequest, LLMResponse, LLMProviderConfig, StructuredFormat } from "../types";
 import { LLMError, classifyHttpError } from "../errors";
+import { normalizeLlmBaseUrl } from "../endpoint";
+import { scrubSecrets } from "../redact";
+import { zodToJsonSchema } from "../../../ai/schemaContract";
 
 function countTokens(text: string): number {
   return Math.ceil(text.length / 4);
 }
 
-function stripCodeFences(text: string): string {
-  const trimmed = text.trim();
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/);
-  if (fenceMatch) return fenceMatch[1].trim();
-  return trimmed;
+/** Models/endpoints whose 400 rejected response_format=json_schema, remembered once per provider+model. */
+const JSON_SCHEMA_UNSUPPORTED = new Set<string>();
+
+export function _resetJsonSchemaFallbackForTest(): void {
+  JSON_SCHEMA_UNSUPPORTED.clear();
 }
 
 export class OpenAICompatibleProvider implements LLMProvider {
@@ -18,13 +21,41 @@ export class OpenAICompatibleProvider implements LLMProvider {
   private readonly apiKey: string;
   private readonly model: string;
   private readonly defaultTimeoutMs: number;
+  private readonly jsonMode: "auto" | "json_schema" | "json_object";
 
   constructor(config: LLMProviderConfig) {
     this.name = config.provider;
-    this.baseUrl = (config.baseUrl ?? "https://api.openai.com").replace(/\/$/, "");
+    this.baseUrl = normalizeLlmBaseUrl(config.baseUrl);
     this.apiKey = config.apiKey ?? "";
     this.model = config.model;
     this.defaultTimeoutMs = config.timeoutMs ?? 30000;
+    this.jsonMode = config.jsonMode ?? "auto";
+  }
+
+  private unsupportedKey(): string {
+    return `${this.name}:${this.model}`;
+  }
+
+  private chooseFormat(req: LLMRequest): StructuredFormat | undefined {
+    if (!req.jsonSchema) return undefined;
+    if (this.jsonMode === "json_object") return "json_object";
+    if (JSON_SCHEMA_UNSUPPORTED.has(this.unsupportedKey())) return "json_object";
+    return "json_schema";
+  }
+
+  private responseFormat(format: StructuredFormat | undefined, req: LLMRequest): any {
+    if (format === "json_schema" && req.jsonSchema) {
+      return {
+        type: "json_schema",
+        json_schema: {
+          name: "ai_generation_output",
+          strict: true,
+          schema: zodToJsonSchema(req.jsonSchema),
+        },
+      };
+    }
+    if (format === "json_object") return { type: "json_object" };
+    return undefined;
   }
 
   async generate(req: LLMRequest): Promise<LLMResponse> {
@@ -55,23 +86,39 @@ export class OpenAICompatibleProvider implements LLMProvider {
       }
       messages.push({ role: "user", content });
 
-      const body: any = {
-        model: this.model,
-        messages,
-        temperature: req.temperature ?? 0.7,
-        max_tokens: req.maxTokens,
-        stream: false,
+      let format = this.chooseFormat(req);
+      const makeBody = (f: StructuredFormat | undefined): any => {
+        const body: any = {
+          model: this.model,
+          messages,
+          temperature: req.temperature ?? 0.7,
+          max_tokens: req.maxTokens,
+          stream: false,
+        };
+        const responseFormat = this.responseFormat(f, req);
+        if (responseFormat) body.response_format = responseFormat;
+        return body;
       };
 
-      const res = await fetch(`${this.baseUrl}/v1/chat/completions`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${this.apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
+      const url = `${this.baseUrl}/v1/chat/completions`;
+      const post = async (body: any) =>
+        fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${this.apiKey}`,
+          },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+
+      let res = await post(makeBody(format));
+      if (!res.ok && res.status === 400 && format === "json_schema") {
+        // Endpoint rejected strict json_schema: remember once per provider+model and fall back.
+        JSON_SCHEMA_UNSUPPORTED.add(this.unsupportedKey());
+        format = "json_object";
+        res = await post(makeBody(format));
+      }
 
       if (!res.ok) {
         const { retryable } = classifyHttpError(res.status);
@@ -82,26 +129,15 @@ export class OpenAICompatibleProvider implements LLMProvider {
           // ignore
         }
         throw new LLMError(
-          `OpenAI-compatible API error (${res.status}): ${errorBody.slice(0, 200)}`,
+          `OpenAI-compatible API error (${res.status}): ${scrubSecrets(errorBody).slice(0, 200)}`,
           { retryable, statusCode: res.status }
         );
       }
 
       const data = await res.json();
+      // Providers must return raw text + usage even when invalid JSON / schema-invalid;
+      // schema validation happens in one place (withResilience).
       const text = data.choices?.[0]?.message?.content ?? "";
-
-      let parsed: unknown;
-      if (req.jsonSchema) {
-        const cleaned = stripCodeFences(text);
-        const result = req.jsonSchema.safeParse(JSON.parse(cleaned));
-        if (!result.success) {
-          throw new LLMError(
-            `JSON validation failed: ${result.error.errors.map((e) => e.message).join(", ")}`,
-            { retryable: true }
-          );
-        }
-        parsed = result.data;
-      }
 
       const usage = data.usage ?? {};
       const inputTokens = usage.prompt_tokens ?? countTokens(req.prompt + (req.system ?? ""));
@@ -109,11 +145,11 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
       return {
         text,
-        parsed,
         usage: { inputTokens, outputTokens },
         model: data.model ?? this.model,
         provider: this.name,
         latencyMs: 0,
+        format,
       };
     } catch (err) {
       if (err instanceof LLMError) throw err;
@@ -124,10 +160,10 @@ export class OpenAICompatibleProvider implements LLMProvider {
           cause: err as Error,
         });
       }
-      throw new LLMError(
-        err instanceof Error ? err.message : String(err),
-        { retryable: true, cause: err as Error }
-      );
+      throw new LLMError(scrubSecrets(err instanceof Error ? err.message : String(err)), {
+        retryable: true,
+        cause: err as Error,
+      });
     } finally {
       clearTimeout(timeoutId);
     }

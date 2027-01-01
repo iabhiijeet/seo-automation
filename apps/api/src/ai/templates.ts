@@ -1,4 +1,6 @@
-export const AI_PROMPT_VERSION = 1;
+import { formatSchemaContract } from "./schemaContract";
+
+export const AI_PROMPT_VERSION = 2;
 
 /**
  * Base system prompt. Senior e-commerce SEO strategist + AEO/GEO optimizer.
@@ -21,7 +23,8 @@ export function baseSystemPrompt(): string {
     "- Use the primary keyword naturally; no keyword stuffing.",
     "- Strip prices, offers, navigation and footer text from what you consider; they go stale.",
     "",
-    "Output must be valid JSON matching the provided schema only.",
+    "",
+    formatSchemaContract(),
   ].join("\n");
 }
 
@@ -102,7 +105,8 @@ export function buildUserPrompt(input: {
   lines.push("");
   lines.push(categorySectionHints(siteConfig));
   lines.push("");
-  lines.push("Return JSON matching the schema. The qa section must document category, search intent,");
+  lines.push("The qa section must document category, search intent,");
   lines.push("which links were used/excluded (with reasons), any unverified claims, and whether human review is needed.");
+  lines.push("Return ONLY the JSON object specified in the system prompt.");
   return lines.join("\n");
 }

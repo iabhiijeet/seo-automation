@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { logStartupLlmEndpoint } from "./services/llm";
 import { env } from "./config/env";
 import { logger } from "./logger";
 import { checkPendingMigrations, formatMigrationError } from "./services/migrations";
@@ -11,6 +12,7 @@ try {
   process.exit(1);
 }
 
+logStartupLlmEndpoint();
 const app = createApp();
 const port = configuration.PORT;
 

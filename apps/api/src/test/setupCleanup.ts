@@ -27,6 +27,12 @@ afterEach(async () => {
   await prisma.$executeRawUnsafe(
     `TRUNCATE TABLE ${tableList} RESTART IDENTITY CASCADE`
   );
+  // TRUNCATE CASCADE creates dead relation files for every truncated table/index.
+  // Repeated full-suite runs accumulated 15k+ dead files in the test DB and made
+  // later TRUNCATEs stall for 30s+ on a Docker Desktop VM. A checkpoint after the
+  // truncate reclaims them so file count stays bounded (measured 15666 -> 408).
+  // Safe: single-fork serialized suites, test DB only.
+  await prisma.$executeRawUnsafe(`CHECKPOINT`);
 
   // Clear only this test run's Redis keys (logical DB + unique prefix).
   if (process.env.REDIS_URL) {

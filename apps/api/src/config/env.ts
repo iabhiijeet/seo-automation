@@ -34,6 +34,7 @@ const envSchema = z.object({
   LLM_MODEL: z.string().default("mock-model"),
   LLM_API_KEY: z.string().optional(),
   LLM_BASE_URL: z.string().url("LLM_BASE_URL must be a valid URL").optional(),
+  LLM_JSON_MODE: z.enum(["auto", "json_schema", "json_object"]).default("auto"),
   LLM_TIMEOUT_MS: z.string().default("30000").transform(Number),
   LLM_MAX_RETRIES: z.string().default("3").transform(Number),
   LLM_MAX_CONCURRENCY: z.string().default("2").transform(Number),

@@ -48,4 +48,16 @@ describe("BatchesPage", () => {
     expect(screen.getByText(/Eligible:/).textContent).toContain("3");
     expect((api.createBatch as any).mock.calls[0][0]).toMatchObject({ dryRun: true, siteId: "site-1", step: "FETCH" });
   });
+
+  it("shows unknown (never $0) for an unpriced model dry run", async () => {
+    (api.createBatch as any).mockResolvedValue({
+      dryRun: true, step: "GENERATE", siteId: "site-1", eligible: 2, skipped: {},
+      costEstimate: null, costUnknown: true, maxItems: 200,
+    });
+    wrap(<BatchesPage />);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Preview \(dry run\)/i })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /Preview \(dry run\)/i }));
+    await waitFor(() => expect(screen.getByText(/Estimated cost: unknown for this model/)).toBeInTheDocument());
+    expect(screen.queryByText(/\$0\.0000/)).not.toBeInTheDocument();
+  });
 });

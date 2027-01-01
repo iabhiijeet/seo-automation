@@ -162,7 +162,7 @@ LLM-generated SEO content awaiting review.
 | promptVersion | Int | PromptTemplate version used |
 | tokensIn | Int? | Input tokens |
 | tokensOut | Int? | Output tokens |
-| issues | Json? | Validation issues |
+| issues | Json? | Validation/cost/debug metadata (see below) |
 | status | GeneratedContentStatus | DRAFT, VALID, INVALID, APPROVED, REJECTED, PUBLISHED |
 | createdAt | DateTime @default(now()) | |
 | updatedAt | DateTime @updatedAt | |
@@ -170,6 +170,8 @@ LLM-generated SEO content awaiting review.
 Relations: item (Item), user (User?), publishingLogs (PublishingLog[])
 Constraints: @@unique([itemId, version])
 OnDelete: item → Cascade, user → SetNull
+
+`issues` JSON (additive, no migration): `inputHash`, `errors[]`, `warnings[]`/`unverified[]` when present, `costEstimate: number | null` (`null` when the model has no price tier; never a fake `$0`). On schema-validation failure after repair (Prompt #30.65): `debugOutput` (secret-scrubbed raw model output, capped at 20 KB) and `validationErrors[]` (field-path messages). Debug output is stored for Review/history debugging and must never be logged or exposed in public responses.
 
 ### PublishingLog
 Records of publish attempts and results.
@@ -311,6 +313,9 @@ RUNNING, COMPLETED, FAILED, CANCELLED
 - **cuid IDs** — URL-safe, sortable, collision-resistant identifiers.
 - **Json fields** for flexible content (fields, limits, rules, normalized, raw, details, issues, requestSummary).
 - **No new tables for projections (Prompt #25)**: `LlmCall` (latencyMs, inputTokens, outputTokens, success, purpose) and `GeneratedContent` (tokensIn, tokensOut, createdAt/updatedAt, issues.costEstimate) are sampled on demand with bounded `take`; `purpose = ai:generate:item=<itemId>` attributes `LlmCall` rows to a site via `Item.siteId`. Price tiers live in code (`api/src/ai/cost.ts`), not in the DB.
+
+### LlmCall (existing table, Prompt #13 / #30.65 accounting)
+Tracks provider calls for usage/cost monitoring. Columns: `id`, `provider`, `model`, `purpose`, `inputTokens`, `outputTokens`, `latencyMs`, `success`, `errorCode?`, `createdAt` (index). Invalid structured output logs a failed call with `errorCode: "json_validation"` and token/latency counts; the single repair attempt logs its own row. `GenerationService` stores aggregated input/output tokens on the final `GeneratedContent` row (including failed-validation rows when calls ran) so token accounting is not lost.
 - **@@unique([workspaceId, baseUrl])** on Site — prevents duplicate sites per workspace; returns 409 on conflict.
 - **No schema changes in Prompts #25–#28**: cost/time estimates, projections, E2E smoke, load test, security hardening, operator docs/rotation and production deployment all use existing models and `test:`-prefixed isolated Redis keys; production schema changes are applied by the one-shot `migrate` service (`npx prisma migrate deploy`) before api/worker start.
 

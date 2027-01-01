@@ -327,6 +327,8 @@ No credentials, ciphertext, or master key ever appear in responses, logs, or err
 
 Workspace-scoped. Returns cost/time statistics and an estimate for the items still `PENDING` at the site's configured concurrency and rate limit, derived from `GeneratedContent` and successful `LlmCall` records for that site/model. At least 5 samples of the configured `LLM_PROVIDER`/`LLM_MODEL` are required; otherwise `status: "insufficient_data"`, `estimate: null`, and `samplesNeeded` say how many more are required. When the price table lacks the model, `status: "cost_unknown"` and no number is quoted. With a mock provider, `isMock: true` and `mockWarning: "mock data, not real"`.
 
+Prompt #30.65: unpriced cost is represented as `null` / "unknown" everywhere (never `$0`). The estimate message for an unpriced model starts with `cost unknown:`. Price-table entries live in `api/src/ai/cost.ts` (manual, with a "Last updated" comment); add/update model rows there when prices change.
+
 ```json
 {
   "siteId": "site-1",
@@ -567,6 +569,7 @@ Create a batch and enqueue its jobs. `step` is one of `FETCH`, `GENERATE`, `PUBL
 - `dryRun: true` creates no batch and no jobs; returns `{ dryRun: true, eligible, skipped, costEstimate, costUnknown, projection, maxItems }`, where `projection` (GENERATE only) is the same cost/time range object as `GET /api/sites/:id/projection`.
 - Eligibility: FETCH → PENDING/FAILED; GENERATE → PENDING/FAILED (APPROVED/PUBLISHING/PUBLISHED refused); PUBLISH → APPROVED only.
 - PUBLISH is refused (409) when `ALLOW_LIVE_PUBLISH` is false and the connector is not the test fake.
+- Cost honesty (Prompt #30.65): when the model has no price table entry, dry-run `costEstimate` is `null` and `costUnknown: true` (never `$0`); the UI shows "unknown". The dry-run guard still refuses an unbounded GENERATE when the model is unpriced.
 
 **Response (201):** `{ dryRun: false, batch: { id, siteId, step, status, counts, progress, ... } }`; **Response (200)** for dryRun. **400** invalid body / generate estimate over cap; **404** site not in workspace; **409** publish guard.
 
@@ -589,6 +592,14 @@ Returns `{ queues: [{ name, counts }], workers, hasActiveWorker, checkedAt }`. W
 ### GET /api/settings
 
 Returns the safe guard defaults/current values, plus `llmProvider`, `llmModel`, a boolean `hasLlmKey` and `autoPublishEnabled: false`. No secret values are ever returned.
+
+## LLM generation contract (Prompt #30.65)
+
+- **Config**: `LLM_PROVIDER`, `LLM_MODEL`, `LLM_API_KEY` (required for non-mock), `LLM_BASE_URL` (optional), `LLM_JSON_MODE` (`auto` default | `json_schema` | `json_object`). `LLM_BASE_URL` is normalized (trailing slash and a trailing `/v1` removed); accepted forms include `https://api.openai.com`, `https://api.openai.com/`, `https://api.openai.com/v1`, `https://api.openai.com/v1/`. The API/worker log the final endpoint path once at startup (no credentials).
+- **Prompt/schema**: `api/src/ai/schemaContract.ts` derives strict JSON Schema and a concrete example from `aiGenerationOutputSchema` (`z.strictObject`, `AI_PROMPT_VERSION=2`, `imageAlt` is one string for the main image). The prompt contains required keys, types/limits, JSON Schema and example; safety/QA rules are unchanged.
+- **Provider modes**: OpenAI-compatible sends `response_format: json_schema` (strict) and falls back once per provider+model to `json_object` after a 400 unsupported/invalid-response-format error; `LLM_JSON_MODE=json_object` forces the fallback mode. Anthropic uses a forced tool; Gemini uses `responseSchema` + JSON mime type.
+- **Validation/repair**: providers return raw text; resilience strips code fences, validates against the zod schema, and on failure makes one repair attempt containing exact field-path errors, the prior output (scrubbed, max 20 KB) and the schema/example. Repair tokens/cost are counted. If still invalid, generation fails with a safe non-retryable reason (HTTP 422 at provider layer) and the item becomes `FAILED`.
+- **Debug/history**: failed `GeneratedContent` rows are stored as `status: INVALID` with `issues.debugOutput` (scrubbed, <=20 KB), `issues.validationErrors[]`, and `issues.costEstimate: null`; exposed via existing `GET /api/items/:id/history` / `GET /api/content/:id` history surfaces. No secrets or full prompts are logged. Review page shows the failed debug output and disables approve on hard failures.
 
 ### PATCH /api/settings (admin only)
 
@@ -633,7 +644,7 @@ Worker phases for an import-list job (resumable by saved cursor/phase): `indexin
 
 ## Guided batch runner (Prompt #30)
 
-- `GET /api/lists/:id/batches` — returns `{ batches, gates }`. Each planned batch includes `size`, per-step counts (`fetched`, `generated`, `flaggedForReview`, `approved`, `rejected`, `published`, `failed`), `costSoFar`, `sample` (random review sample plus all flagged items), `stepBatches` and `gate` (`locked`, exact `missing` reasons, review counts, `failureRatePct`, `reviewConfirmed`/`reviewedAt`/`reviewedBy`).
+- `GET /api/lists/:id/batches` — returns `{ batches, gates }`. Each planned batch includes `size`, per-step counts (`fetched`, `generated`, `flaggedForReview`, `approved`, `rejected`, `published`, `failed`), `costSoFar` (number or `null` when any generation cost is unknown), `costUnknown`, `sample` (random review sample plus all flagged items), `stepBatches` and `gate` (`locked`, exact `missing` reasons, review counts, `failureRatePct`, `reviewConfirmed`/`reviewedAt`/`reviewedBy`).
 - `POST /api/lists/:id/batches/:number/confirm` — records the explicit "I reviewed this batch" confirmation in `AuditLog` (`list.batch.reviewed`) with the user and time.
 - `POST /api/lists/:id/pause` — pauses all active (`QUEUED`/`RUNNING`/`PAUSED`) batches of the list.
 - `POST /api/batches` accepts `{ listId, listBatchNumber, step }` (plus `siteId`/`dryRun`/`maxItems`) and resolves the exact `ListEntry` items for that planned batch. **409** with the exact missing reasons if the planned batch gate is locked. No `skipGates`/`force` parameter exists; the existing eligibility, cost cap, circuit breaker, `APPROVED`-only and `ALLOW_LIVE_PUBLISH` guards still apply.

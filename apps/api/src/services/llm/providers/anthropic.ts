@@ -1,15 +1,10 @@
 import { LLMProvider, LLMRequest, LLMResponse, LLMProviderConfig } from "../types";
 import { LLMError, classifyHttpError } from "../errors";
+import { scrubSecrets } from "../redact";
+import { stripJsonSchemaExtras, zodToJsonSchema } from "../../../ai/schemaContract";
 
 function countTokens(text: string): number {
   return Math.ceil(text.length / 4);
-}
-
-function stripCodeFences(text: string): string {
-  const trimmed = text.trim();
-  const fenceMatch = trimmed.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/);
-  if (fenceMatch) return fenceMatch[1].trim();
-  return trimmed;
 }
 
 export class AnthropicProvider implements LLMProvider {
@@ -33,7 +28,7 @@ export class AnthropicProvider implements LLMProvider {
     try {
       const body: any = {
         model: this.model,
-        max_tokens: req.maxTokens ?? 1024,
+        max_tokens: req.maxTokens ?? 2048,
         temperature: req.temperature ?? 0.7,
         system: req.system,
         messages: [
@@ -44,6 +39,18 @@ export class AnthropicProvider implements LLMProvider {
         ],
         stream: false,
       };
+
+      // Force JSON matching the schema through a single required tool call.
+      if (req.jsonSchema) {
+        body.tools = [
+          {
+            name: "submit_json",
+            description: "Return the generated SEO content matching this exact schema.",
+            input_schema: stripJsonSchemaExtras(zodToJsonSchema(req.jsonSchema)),
+          },
+        ];
+        body.tool_choice = { type: "tool", name: "submit_json" };
+      }
 
       const res = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
@@ -65,31 +72,24 @@ export class AnthropicProvider implements LLMProvider {
           // ignore
         }
         throw new LLMError(
-          `Anthropic API error (${res.status}): ${errorBody.slice(0, 200)}`,
+          `Anthropic API error (${res.status}): ${scrubSecrets(errorBody).slice(0, 200)}`,
           { retryable, statusCode: res.status }
         );
       }
 
       const data = await res.json();
-      const text = data.content?.[0]?.text ?? "";
-
-      let parsed: unknown;
-      if (req.jsonSchema) {
-        const cleaned = stripCodeFences(text);
-        const result = req.jsonSchema.safeParse(JSON.parse(cleaned));
-        if (!result.success) {
-          throw new LLMError(
-            `JSON validation failed: ${result.error.errors.map((e) => e.message).join(", ")}`,
-            { retryable: true }
-          );
-        }
-        parsed = result.data;
-      }
+      const blocks = data.content ?? [];
+      const toolBlock = blocks.find((b: any) => b.type === "tool_use");
+      // Return raw text even when the tool input fails schema validation.
+      const text = toolBlock
+        ? typeof toolBlock.input === "string"
+          ? toolBlock.input
+          : JSON.stringify(toolBlock.input ?? {})
+        : blocks.find((b: any) => b.type === "text")?.text ?? "";
 
       const usage = data.usage ?? {};
       return {
         text,
-        parsed,
         usage: {
           inputTokens: usage.input_tokens ?? countTokens(req.prompt + (req.system ?? "")),
           outputTokens: usage.output_tokens ?? countTokens(text),
@@ -97,6 +97,7 @@ export class AnthropicProvider implements LLMProvider {
         model: data.model ?? this.model,
         provider: this.name,
         latencyMs: 0,
+        format: req.jsonSchema ? "tool" : undefined,
       };
     } catch (err) {
       if (err instanceof LLMError) throw err;
@@ -107,10 +108,10 @@ export class AnthropicProvider implements LLMProvider {
           cause: err as Error,
         });
       }
-      throw new LLMError(
-        err instanceof Error ? err.message : String(err),
-        { retryable: true, cause: err as Error }
-      );
+      throw new LLMError(scrubSecrets(err instanceof Error ? err.message : String(err)), {
+        retryable: true,
+        cause: err as Error,
+      });
     } finally {
       clearTimeout(timeoutId);
     }

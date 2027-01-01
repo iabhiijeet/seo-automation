@@ -99,7 +99,13 @@ export default function ReviewDetailPage() {
   const original = snapshot?.data ?? {};
   const fields = content?.fields ?? {};
   const qa = (fields.qa as any) ?? {};
-  const issues = (content?.issues as any[]) ?? [];
+  const rawIssues = content?.issues;
+  const issues = (Array.isArray(rawIssues) ? rawIssues : []) as any[];
+  const issuesObject = !Array.isArray(rawIssues) && rawIssues && typeof rawIssues === "object" ? (rawIssues as any) : null;
+  const objectErrors: string[] = Array.isArray(issuesObject?.errors) ? issuesObject.errors.map(String) : [];
+  const debugOutput: string | null = typeof issuesObject?.debugOutput === "string" ? issuesObject.debugOutput : null;
+  const validationErrors: string[] = Array.isArray(issuesObject?.validationErrors)
+    ? issuesObject.validationErrors.map(String) : [];
   const hardFailures = issues.filter((i: any) => i && (i.severity === "hard" || i.hard === true));
   const warnings = issues.filter((i: any) => i && !(i.severity === "hard" || i.hard === true));
   const flagged = Array.isArray(qa.needsHumanReview) && qa.needsHumanReview.length > 0
@@ -311,11 +317,12 @@ export default function ReviewDetailPage() {
           {/* Validator results */}
           <div className="space-y-2">
             <h4 className="text-xs font-semibold uppercase mb-1">Validator results</h4>
-            {hardFailures.length > 0 && (
+            {(hardFailures.length > 0 || objectErrors.length > 0) && (
               <div className="p-2 rounded bg-red/50 border border-red/20">
                 <div className="text-xs font-bold text-red-700 uppercase mb-1">Hard failures</div>
                 <ul className="text-xs text-red-700 list-disc list-inside space-y-1">
                   {hardFailures.map((i: any, idx: number) => <li key={idx}>{i.message ?? String(i)}</li>)}
+                  {objectErrors.map((msg, idx: number) => <li key={`obj-${idx}`}>{msg}</li>)}
                 </ul>
               </div>
             )}
@@ -327,8 +334,23 @@ export default function ReviewDetailPage() {
                 </ul>
               </div>
             )}
-            {hardFailures.length === 0 && warnings.length === 0 && <div className="text-xs text-green-600">No validator issues.</div>}
+            {hardFailures.length === 0 && objectErrors.length === 0 && warnings.length === 0 && <div className="text-xs text-green-600">No validator issues.</div>}
           </div>
+
+          {/* Raw failed output debug data for FAILED items (scrubbed, truncated; never public logs) */}
+          {(content.status === "INVALID" || content.status === "FAILED") && (debugOutput || validationErrors.length > 0) && (
+            <details className="border rounded p-3 bg-muted/50">
+              <summary className="text-xs font-semibold uppercase mb-2 cursor-pointer">Failed output (debug, scrubbed)</summary>
+              {validationErrors.length > 0 && (
+                <ul className="text-xs text-red-700 list-disc list-inside space-y-1 mb-2">
+                  {validationErrors.map((e, i) => <li key={i}>{e}</li>)}
+                </ul>
+              )}
+              {debugOutput && (
+                <pre className="mono text-xs whitespace-pre-wrap break-all max-h-64 overflow-auto">{debugOutput}</pre>
+              )}
+            </details>
+          )}
 
           {/* Inline edit + save */}
           <div className="border rounded p-3 bg-blue/20">
@@ -371,11 +393,11 @@ export default function ReviewDetailPage() {
         <CardFooter className="flex flex-col sm:flex-row gap-3 justify-between">
           <div className="flex items-center gap-2">
             {flagged && !acknowledge && <span className="text-xs text-amber-700">Acknowledge flagged items to approve.</span>}
-            {hardFailures.length > 0 && <span className="text-xs text-red-700">Hard failures — approve disabled.</span>}
+            {(hardFailures.length > 0 || objectErrors.length > 0) && <span className="text-xs text-red-700">Hard failures — approve disabled.</span>}
           </div>
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => reject.mutate("")} disabled={reject.isPending}>Reject</Button>
-            <Button size="sm" onClick={() => approve.mutate()} disabled={approve.isPending || hardFailures.length > 0 || (flagged && !acknowledge)}>
+            <Button size="sm" onClick={() => approve.mutate()} disabled={approve.isPending || hardFailures.length > 0 || objectErrors.length > 0 || (flagged && !acknowledge)}>
               Approve
             </Button>
             <Button size="sm" variant="outline" onClick={() => regenerate.mutate()} disabled={regenerate.isPending}>Regenerate</Button>

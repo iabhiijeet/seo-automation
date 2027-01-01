@@ -362,7 +362,8 @@ export interface ListBatchStats {
   size: number;
   status: string;
   counts: ListBatchCounts;
-  costSoFar: number;
+  costSoFar: number | null;
+  costUnknown?: boolean;
   gate: ListBatchGate;
   sample: { size: number; itemIds: string[]; flaggedItemIds: string[] };
   stepBatches: Record<string, ListBatchStepBatch>;

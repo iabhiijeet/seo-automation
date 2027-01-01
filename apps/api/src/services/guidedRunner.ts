@@ -199,6 +199,7 @@ export async function getListBatchesWithGates(listId: string) {
     let flaggedReviewed = 0;
     let reviewedCount = 0;
     let costSoFar = 0;
+    let costUnknown = false;
     const flaggedItemIds: string[] = [];
     const itemById = new Map(items.map((i: any) => [i.id, i]));
     for (const id of itemIds) {
@@ -228,7 +229,9 @@ export async function getListBatchesWithGates(listId: string) {
       if (approved || rejected) reviewedCount++;
       if (flagged && (approved || rejected)) flaggedReviewed++;
       if (content && content.tokensIn != null && content.tokensOut != null) {
-        costSoFar += estimateCost(content.provider, content.model, content.tokensIn, content.tokensOut);
+        const cost = estimateCost(content.provider, content.model, content.tokensIn, content.tokensOut);
+        if (cost != null) costSoFar += cost;
+        else costUnknown = true;
       }
     }
     const requiredReview = computeSampleSize(lb.number, size, gatesForList);
@@ -292,7 +295,8 @@ export async function getListBatchesWithGates(listId: string) {
       size,
       status,
       counts,
-      costSoFar: Math.round(costSoFar * 1e6) / 1e6,
+      costSoFar: costUnknown ? null : Math.round(costSoFar * 1e6) / 1e6,
+      costUnknown,
       gate: {
         locked,
         missing: missingForThis,

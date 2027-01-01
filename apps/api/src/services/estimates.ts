@@ -173,9 +173,11 @@ async function collectSamples(siteId?: string): Promise<Sample[]> {
   const samples: Sample[] = [];
 
   // 1. GeneratedContent rows (bounded, newest first). Site attribution via Item.
+  // Failed validation attempts (INVALID) are excluded so spend on failed repairs does not skew success averages.
   const generated = await prisma.generatedContent.findMany({
     where: {
       ...(siteId ? { item: { siteId } } : {}),
+      status: { not: "INVALID" },
       tokensIn: { not: null },
       tokensOut: { not: null },
     },
@@ -326,7 +328,7 @@ export async function getProjection(siteId: string): Promise<Projection | null> 
       status: "cost_unknown",
       insufficientData: false,
       estimate: null,
-      message: `insufficient data: no price table entry for ${provider}/${model}; update api/src/ai/cost.ts.`,
+      message: `cost unknown: no price table entry for ${provider}/${model}; update api/src/ai/cost.ts.`,
     };
   }
 

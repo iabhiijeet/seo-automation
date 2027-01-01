@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export type StructuredFormat = "json_schema" | "json_object" | "tool" | "responseSchema";
+export type JsonMode = "auto" | "json_schema" | "json_object";
+
 export interface LLMProvider {
   name: string;
   generate(req: LLMRequest): Promise<LLMResponse>;
@@ -23,6 +26,12 @@ export interface LLMResponse {
   model: string;
   provider: string;
   latencyMs: number;
+  /** Structured-output mode actually sent by the provider. */
+  format?: StructuredFormat;
+  /** Raw failed output (scrubbed, truncated) when schema validation failed. */
+  debugOutput?: string | null;
+  /** Exact field paths and messages from schema validation. */
+  validationErrors?: string[];
 }
 
 export type LLMProviderName = "openai" | "openrouter" | "groq" | "ollama" | "anthropic" | "gemini" | "mock";
@@ -35,4 +44,6 @@ export interface LLMProviderConfig {
   timeoutMs?: number;
   maxRetries?: number;
   maxConcurrency?: number;
+  /** Selects OpenAI-compatible response_format strategy; default "auto". */
+  jsonMode?: JsonMode;
 }

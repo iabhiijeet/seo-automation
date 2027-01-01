@@ -6,6 +6,8 @@ import { buildInput } from "./inputBuilder";
 import { AI_PROMPT_VERSION } from "./templates";
 import { validateGeneration } from "./validators";
 import { estimateCost } from "./cost";
+import { scrubSecrets, toDebugOutput } from "../services/llm/redact";
+import { LLMError } from "../services/llm/errors";
 import { getLinkCandidates } from "../services/linkTargets";
 import type { AiGenerationOutput } from "../shared";
 import type { GenerationResult, SiteAIConfig } from "./types";
@@ -114,7 +116,7 @@ export class GenerationService {
             warnings: ((latest.issues as any).warnings ?? []) as string[],
             qa: (latest.fields as any).qa ?? {} as AiGenerationOutput["qa"],
           },
-          costEstimate: ((latest.issues as any).costEstimate ?? 0) as number,
+          costEstimate: ((latest.issues as any).costEstimate ?? null) as number | null,
           generatedContentId: latest.id,
         };
       }
@@ -188,16 +190,27 @@ export class GenerationService {
         orderBy: { version: "desc" },
       });
       const version = (latest?.version ?? 0) + 1;
-      const message = err instanceof Error ? err.message : String(err);
+      const rawMessage = err instanceof Error ? err.message : String(err);
+      const message = scrubSecrets(rawMessage).slice(0, 1500);
+      const llmErr = err instanceof LLMError ? err : null;
+      const debugOutput = toDebugOutput(llmErr?.debugOutput);
       await prisma.generatedContent.create({
         data: {
           itemId: item.id,
           version,
           fields: {} as any,
-          provider: "unknown",
-          model: "unknown",
+          provider: llmErr?.provider ?? "unknown",
+          model: llmErr?.model ?? "unknown",
           promptVersion: PROMPT_VERSION,
-          issues: { inputHash: hash, errors: [message] } as any,
+          ...(llmErr?.usage
+            ? { tokensIn: llmErr.usage.inputTokens, tokensOut: llmErr.usage.outputTokens }
+            : {}),
+          issues: {
+            inputHash: hash,
+            errors: [message],
+            costEstimate: null,
+            ...(debugOutput ? { debugOutput, validationErrors: llmErr?.validationErrors ?? [] } : {}),
+          } as any,
           status: "INVALID",
         },
       });
